@@ -79,6 +79,13 @@ Formát `YYYY-NNN` (např. `2026-009`), funkce `nin()`
 - Pohledy: Přehled (KPI + „Vyžaduje pozornost“ + úkoly + tabulka rozpracovaných), Zakázky = tabulka se záložkami `ORD_TAB`, detail se záložkami `DET_TAB` (Čas/Faktury/Náklady) + poznámky, Faktury se záložkami `INV_TAB` + „Připraveno k fakturaci“, Čas = panel běžícího časovače, rychlé spuštění, týden po dnech, záznamy po dnech.
 - Zakázky jsou v tabulce seskupené podle klienta; pořadí klientů `clientRankCmp` (počet všech zakázek desc, hodnota desc, jméno; „Bez klienta“ poslední) — stejně jako před redesignem. Stejné pořadí mají Klienti.
 - Klienti = tabulka (`clientStats(id)`: zakázky, hodnota, zaplaceno, čeká, čas), detail klienta = KPI + zakázky + faktury + kontakt. Archiv = tabulka s Obnovit. Statistiky = 2 KPI panely, graf tržeb, karty podle klienta/kategorie.
+- Přehled: sekce „Urgentní“ (dlaždice `.ut.er` červeně = po splatnosti/po termínu/dnes, `.ut.wa` jantarově = náklady ≤5 dní, termíny ≤7 dní) nad KPI; KPI „Backlog“ = `backlogSum()` (součet ceny všech aktivních zakázek).
+- Zakázky: sloupce Zakázka · Stav · Termín (`termCell`) · Cena · Náklady (`expCell`: částka + zaplaceno/nezaplaceno) · Čas · Zisk; bez „Vyfakturováno“. Breakpointy: ≤1240 bez Času, ≤1100 bez Zisku, ≤1000 bez Nákladů, mobil jen název+stav pod ním+cena.
+- Tlačítko „← Zpět“: `NAV_BACK` zásobník (`pushBack` ve `vOrderDetail`/`vClientDetail`, `goBack()`), menu (`nav`) ho maže.
+- Detail zakázky: popis v hlavičce, viditelné „Odevzdat“, Náklady jako samostatná karta (záložky jen Čas/Faktury).
+- Okna: `openModal` přidává křížek `.mx`, nadpisy `.mh`; formulář faktury má `.mbox.wide`.
+- Tisk faktury (`printInv`) podle varianty 1 z plátna; čísla stejným písmem jako text (`font-variant-numeric:tabular-nums`). Data faktur se nemění.
+- Klient: hodnota zakázek včetně archivovaných. „Hodinovka“ všude → „Hodinová sazba“.
 - Pozor: `sed -i` v Git Bash převádí soubor na LF — upravovat přes Edit nebo node skript a držet CRLF.
 
 ## Hotové úpravy (shrnutí sessions)
