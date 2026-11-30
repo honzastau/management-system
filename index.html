@@ -165,6 +165,14 @@ select.inp option{background:#fff}
 .blab{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--tx3);white-space:nowrap}
 #hamburger{display:none}
 #sidebar-ov{display:none;position:fixed;inset:0;background:#1c1b1966;z-index:40}
+.otbl td,.otbl th{padding:11px 12px}
+.otbl td.oname{padding-left:30px}
+.otbl .desc{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.otbl .nw{white-space:nowrap}
+@media(max-width:1280px){.otbl .desc{display:none}}
+.otbl .mstate{display:none}
+@media(max-width:1180px){.otbl .h1,.otbl .h4{display:none}}
+@media(max-width:768px){.otbl .h2,.otbl .h3,.otbl .h5{display:none}.otbl .mstate{display:block}.otbl td.oname{padding-left:12px}.otbl td:first-child{min-width:0}.otbl .pill{white-space:normal}.otbl td,.otbl th{padding:10px 8px}}
 .dgrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:20px;align-items:start}
 .wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(110px,1.2fr)}
 .wk>div{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-right:1px solid var(--bd2)}
@@ -1078,21 +1086,21 @@ function vOrders(){
     else items.push({t:'Dokončit',ic:'check',on:'completeO('+o.id+')'});
     items.push({t:'Archivovat',ic:'archive',on:'archO('+o.id+')'},{t:'Smazat',ic:'trash',dz:1,on:'delO('+o.id+')'});
     return '<tr'+(isR?' class="run"':'')+' style="cursor:pointer" onclick="vOrderDetail('+o.id+')">'
-      +'<td style="padding-left:32px"><div style="min-width:0"><div class="nm">'+e(o.name)+'</div>'+(o.description?'<div class="sub" style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e(o.description)+'</div>':'')+'</div></td>'
-      +'<td><span class="pill '+st.c+'">'+st.t+'</span>'+(isNoInv(o)&&o.deadline?' <span class="pill ok">Bez fakt.</span>':'')+'</td>'
-      +'<td class="mono" style="font-size:13px;white-space:nowrap;'+(st.c==='er'?'color:var(--er)':'')+'">'+(o.deadline?fmtD(o.deadline):'<span style="color:var(--tx3);font-family:inherit">bez termínu</span>')+'</td>'
-      +'<td class="r mono money">'+fmtM(val)+'</td>'
-      +'<td class="r">'+invCell+'</td>'
-      +'<td class="r mono" style="font-size:13px;white-space:nowrap">'+fmtDur(f.sec)+'</td>'
-      +'<td class="r mono" style="color:'+(pr>=0?'var(--ok)':'var(--er)')+'">'+fmtM(pr)+'</td>'
-      +'<td class="r" style="white-space:nowrap"><div style="display:inline-flex;gap:6px">'+playBtn(o)+menuHTML(items,'Akce zakázky')+'</div></td>'
+      +'<td class="oname"><div style="min-width:0"><div class="nm">'+e(o.name)+'</div>'+(o.description?'<div class="sub desc">'+e(o.description)+'</div>':'')+'<div class="sub mstate" style="'+(st.c==='er'?'color:var(--er)':'')+'">'+st.t+(o.deadline?' · do '+fmtD(o.deadline):'')+'</div>'+'</div></td>'
+      +'<td class="h5"><span class="pill '+st.c+'">'+st.t+'</span>'+(isNoInv(o)&&o.deadline?' <span class="pill ok">Bez fakt.</span>':'')
+      +'<div class="sub mono" style="white-space:nowrap;'+(st.c==='er'?'color:var(--er)':'')+'">'+(o.deadline?'do '+fmtD(o.deadline):'<span style="font-family:inherit">bez termínu</span>')+'</div></td>'
+      +'<td class="r mono money nw">'+fmtM(val)+'</td>'
+      +'<td class="r h4">'+invCell+'</td>'
+      +'<td class="r mono h1" style="font-size:13px;white-space:nowrap">'+fmtDur(f.sec)+'</td>'
+      +'<td class="r mono nw h2" style="color:'+(pr>=0?'var(--ok)':'var(--er)')+'">'+fmtM(pr)+'</td>'
+      +'<td class="r h3" style="white-space:nowrap"><div style="display:inline-flex;gap:6px">'+playBtn(o)+menuHTML(items,'Akce zakázky')+'</div></td>'
       +'</tr>';
   }
   // Skupiny podle klienta; pořadí klientů = důležitost (počet všech zakázek, pak hodnota, pak jméno)
   var grp={};list.forEach(function(o){var k=Number(o.clientId)||0;(grp[k]=grp[k]||[]).push(o);});
   var rows=Object.keys(grp).map(Number).sort(clientRankCmp).map(function(k){
     var os=grp[k];var cl=gc(k);var sub=os.reduce(function(s2,o){return s2+ordListValue(o);},0);
-    return '<tr class="grp"><td colspan="8"><div style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:'+e(cl&&cl.color||'#8a8780')+'"></span>'
+    return '<tr class="grp"><td colspan="7"><div style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:'+e(cl&&cl.color||'#8a8780')+'"></span>'
       +(cl?'<a onclick="vClientDetail('+cl.id+')" style="cursor:pointer;color:var(--tx);font-weight:600;font-size:13px">'+e(cl.company||cl.name)+'</a>':'<span style="font-weight:600;font-size:13px">Bez klienta</span>')
       +'<span style="color:var(--tx3);font-weight:400">· '+os.length+'</span><span class="mono" style="margin-left:auto;color:var(--tx3);font-weight:400">'+fmtM(sub)+'</span></div></td></tr>'+os.map(rowOf).join('');
   }).join('');
@@ -1102,8 +1110,8 @@ function vOrders(){
     +'<div class="acts"><button class="btn bp" onclick="openOM()">+ Nová zakázka</button></div></div>'
     +'<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px">'+tabs+searchBox('Hledat zakázku nebo klienta')+'</div>'
     +'<section class="card flush">'
-    +(rows?'<div class="tbl-wrap"><table class="tbl" style="min-width:900px"><thead><tr><th>Zakázka</th><th>Stav</th><th>Termín</th><th class="r">Cena</th><th class="r">Vyfakturováno</th><th class="r">Čas</th><th class="r">Zisk</th><th></th></tr></thead><tbody>'+rows+'</tbody>'
-      +(list.length>1?'<tfoot><tr><td colspan="3" style="font-size:12px;color:var(--tx3);font-weight:500">Celkem · '+list.length+'</td><td class="r mono">'+fmtM(tot.v)+'</td><td class="r mono" style="font-size:13px">'+fmtM(tot.inv)+'</td><td class="r mono" style="font-size:13px">'+fmtDur(tot.sec)+'</td><td class="r mono" style="color:'+(tot.pr>=0?'var(--ok)':'var(--er)')+'">'+fmtM(tot.pr)+'</td><td></td></tr></tfoot>':'')
+    +(rows?'<div class="tbl-wrap"><table class="tbl otbl"><thead><tr><th>Zakázka</th><th class="h5">Stav · termín</th><th class="r">Cena</th><th class="r h4">Vyfakturováno</th><th class="r h1">Čas</th><th class="r h2">Zisk</th><th class="h3"></th></tr></thead><tbody>'+rows+'</tbody>'
+      +(list.length>1?'<tfoot><tr><td class="fl" style="font-size:12px;color:var(--tx3);font-weight:500">Celkem · '+list.length+'</td><td class="h5"></td><td class="r mono">'+fmtM(tot.v)+'</td><td class="r mono h4" style="font-size:13px">'+fmtM(tot.inv)+'</td><td class="r mono h1" style="font-size:13px">'+fmtDur(tot.sec)+'</td><td class="r mono h2" style="color:'+(tot.pr>=0?'var(--ok)':'var(--er)')+'">'+fmtM(tot.pr)+'</td><td class="h3"></td></tr></tfoot>':'')
       +'</table></div>'
       :'<div class="empty" style="padding:56px 18px">'+(SEARCH?'Nic neodpovídá hledání „'+e(SEARCH)+'“':'Žádné zakázky v této skupině')+'</div>')
     +'</section>');
