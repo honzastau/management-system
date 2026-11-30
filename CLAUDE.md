@@ -77,6 +77,8 @@ Formát `YYYY-NNN` (např. `2026-009`), funkce `nin()`
 - Navigace: `nav()/sv()` přepínají `.ni` i `.tb` (spodní lišta na mobilu, „Více“ otevře menu).
 - Společné pomůcky: `ordState(o)` (štítek stavu), `dLeft`, `ordOverdue`, `ordListValue/ordListProfit` (aktivní průběžná = jen zaplacené), `playBtn(o)`, `menuHTML(items)` (menu „⋯“ přes `<details>`, kreslí se `position:fixed`), `kpi()`, `weekStart()`, `secIn()`.
 - Pohledy: Přehled (KPI + „Vyžaduje pozornost“ + úkoly + tabulka rozpracovaných), Zakázky = tabulka se záložkami `ORD_TAB`, detail se záložkami `DET_TAB` (Čas/Faktury/Náklady) + poznámky, Faktury se záložkami `INV_TAB` + „Připraveno k fakturaci“, Čas = panel běžícího časovače, rychlé spuštění, týden po dnech, záznamy po dnech.
+- Zakázky jsou v tabulce seskupené podle klienta; pořadí klientů `clientRankCmp` (počet všech zakázek desc, hodnota desc, jméno; „Bez klienta“ poslední) — stejně jako před redesignem. Stejné pořadí mají Klienti.
+- Klienti = tabulka (`clientStats(id)`: zakázky, hodnota, zaplaceno, čeká, čas), detail klienta = KPI + zakázky + faktury + kontakt. Archiv = tabulka s Obnovit. Statistiky = 2 KPI panely, graf tržeb, karty podle klienta/kategorie.
 - Pozor: `sed -i` v Git Bash převádí soubor na LF — upravovat přes Edit nebo node skript a držet CRLF.
 
 ## Hotové úpravy (shrnutí sessions)
