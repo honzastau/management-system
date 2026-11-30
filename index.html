@@ -611,7 +611,7 @@ function render(){
 function html(h){$('content').innerHTML=h;}
 function badges(){
   $('bc').textContent=DB.clients.length;
-  $('bo').textContent=DB.orders.filter(function(o){return o.status==='active'||o.status==='completed';}).length;
+  $('bo').textContent=DB.orders.filter(function(o){return o.status==='active';}).length;
   $('ba').textContent=DB.orders.filter(function(o){return o.status==='archived';}).length;
   $('bi').textContent=DB.invoices.length;
 }
