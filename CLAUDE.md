@@ -70,6 +70,15 @@ Formát `YYYY-NNN` (např. `2026-009`), funkce `nin()`
 - `saveEditNote(id, oid)` — uložení editace přes `mut('update','notes',...)`
 - `delNote(id, oid)` — smazání s potvrzením
 
+## Redesign „A · Klidná kancelář“ (2026-11-30)
+- Návrat ke staré verzi: tag `pred-redesignem-2026-11` (commit e94056e). Starší tag `pred-redesignem` je z 2026-05 — nepřepisovat.
+- Paleta: teplá šedá (`--bg:#f7f7f5`), bílé karty, černé hlavní tlačítko (`.bp`), jantarová (`--ac:#b45309`) jen pro částky. Barvy v pohledech (od `todoColorStyle` dál) přemapované; `COLORS`, `TODO_COLORS`, `SAMPLE_DATA` a tisk faktury (`printInv`) se nemění.
+- Časovač: `#timer-bar` je karta dole v menu (stejná id `td/ton/tdesc/tdisp`), na mobilu plovoucí nad spodní lištou `#tabbar`. `showTimerBar()` ji zobrazí; `#tdesc` při psaní ukládá `TS.desc`.
+- Navigace: `nav()/sv()` přepínají `.ni` i `.tb` (spodní lišta na mobilu, „Více“ otevře menu).
+- Společné pomůcky: `ordState(o)` (štítek stavu), `dLeft`, `ordOverdue`, `ordListValue/ordListProfit` (aktivní průběžná = jen zaplacené), `playBtn(o)`, `menuHTML(items)` (menu „⋯“ přes `<details>`, kreslí se `position:fixed`), `kpi()`, `weekStart()`, `secIn()`.
+- Pohledy: Přehled (KPI + „Vyžaduje pozornost“ + úkoly + tabulka rozpracovaných), Zakázky = tabulka se záložkami `ORD_TAB`, detail se záložkami `DET_TAB` (Čas/Faktury/Náklady) + poznámky, Faktury se záložkami `INV_TAB` + „Připraveno k fakturaci“, Čas = panel běžícího časovače, rychlé spuštění, týden po dnech, záznamy po dnech.
+- Pozor: `sed -i` v Git Bash převádí soubor na LF — upravovat přes Edit nebo node skript a držet CRLF.
+
 ## Hotové úpravy (shrnutí sessions)
 
 ### Datová integrita
