@@ -5,7 +5,7 @@ Osobní management systém pro správu klientů, zakázek, faktur, měření ča
 - **Frontend:** `index.html` — jeden soubor, vanilla JS, světlý vzhled (`--bg:#f8fafc`)
 - **Backend:** Google Apps Script `code.gs` (v repu) — CRUD přes Google Sheets. **Nasazuje se ručně**: zkopírovat do Apps Script editoru → Deploy → Manage deployments → New version (URL zůstává). Auto-deploy hook ho NEnasazuje.
 - **Produkce:** GitHub Pages — https://github.com/honzastau/management-system
-- **DB tabulky:** clients, orders, entries, invoices, expenses, notes, todos
+- **DB tabulky:** clients, orders, entries, invoices, expenses, notes, todos, profile, groups
 - **Bezpečnost dat:** uživatel výslovně nechce měnit/mazat existující data. Žádné migrace řádků bez souhlasu; nové sloupce jen na konec `COLUMNS` (sloupce se čtou podle pozice!).
 
 ## Auto-deploy
@@ -87,6 +87,14 @@ Formát `YYYY-NNN` (např. `2026-009`), funkce `nin()`
 - Tisk faktury (`printInv`) podle varianty 1 z plátna; čísla stejným písmem jako text (`font-variant-numeric:tabular-nums`). Data faktur se nemění.
 - Klient: hodnota zakázek včetně archivovaných. „Hodinovka“ všude → „Hodinová sazba“.
 - Pozor: `sed -i` v Git Bash převádí soubor na LF — upravovat přes Edit nebo node skript a držet CRLF.
+
+## Skupiny klientů (2026-12-01)
+- Skupina = jeden zákazník s více právnickými subjekty. List `groups` (`id,name,color,notes`), sloupec `clients.groupId` na konci (prázdný/0 = bez skupiny). Zakázky i faktury patří dál konkrétnímu subjektu (`clientId`) — existující data se nemění.
+- Pomůcky: `gg(id)`, `clGroupId(cid)`, `groupMembers(gid)`, `clLabel(cid)` („Skupina · Subjekt“), `clientsStats(ids)` (souhrn za víc subjektů, faktury bez duplicit).
+- „Zákazník“ pro seskupování: `custKey(cid)` → `'g5'` skupina / `'c3'` klient / `'c0'` bez klienta; `custName/custColor/custOpen/custIds`, řazení `custRankCmp`. Používá tabulka Zakázek a Statistiky (tržby a čas podle klienta).
+- Klienti: řádek skupiny (`tr.cgrp`, součty) + subjekty pod ním (`tr.cmem`). `openGM(id)/saveG/delG` — správa skupiny se zaškrtnutím subjektů; smazání skupiny jen vyprázdní `groupId` členům. Formulář klienta má select `#fgr` (jen když existují skupiny), `openCM(0,gid)` předvyplní skupinu.
+- `vGroupDetail(gid)` (`curView='groupDetail'`, v `rerender`, `pushBack/goBack`).
+- Faktura: `#icli` / `renderInvCli` — select odběratele `#fcli` jen když první zakázka patří do skupiny s ≥2 subjekty; u úpravy je výchozí původní `clientId` (`INV_CLI_ORIG`), takže se stará faktura sama nezmění. `setInvCli` přepíše Příjemce jen když v něm je jméno předchozího odběratele.
 
 ## Hotové úpravy (shrnutí sessions)
 

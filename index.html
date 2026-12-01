@@ -102,6 +102,8 @@ select.inp option{background:#fff}
 .tbl tbody tr:hover td{background:#fcfcfb}
 .tbl tr.run td{background:var(--ok-bg2)}
 .tbl tr.grp td{background:#fcfcfb;font-size:12px;font-weight:600;color:var(--tx2);padding:8px 16px}
+.tbl tr.cgrp td{background:#fcfcfb}
+.tbl tr.cmem td:first-child{padding-left:30px;box-shadow:inset 14px 0 0 -12px var(--bd)}
 .tbl tfoot td{border-top:1px solid var(--bd2);border-bottom:0;font-weight:600}
 .tbl .nm{font-weight:500}
 .tbl .sub{font-size:12px;color:var(--tx3);margin-top:2px}
@@ -313,7 +315,7 @@ select.inp option{background:#fff}
 <script>
 // Chyba v JS nesmí zbořit celou aplikaci — ukázat ji v chybové liště
 window.onerror=function(msg,src,line){try{var b=document.getElementById('err-bar'),m=document.getElementById('err-msg');if(b&&m){m.textContent='Chyba aplikace: '+msg+' (řádek '+line+')';b.style.display='flex';}}catch(x){}return false;};
-const DB={clients:[],orders:[],entries:[],invoices:[],expenses:[],notes:[],todos:[],profile:[]};
+const DB={clients:[],orders:[],entries:[],invoices:[],expenses:[],notes:[],todos:[],profile:[],groups:[]};
 var _hasProfileSheet=false; // backend umí list "profile" (údaje firmy sdílené mezi zařízeními)
 const TODO_COLORS=['','#ef4444','#f97316','#fbbf24','#10b981','#3b82f6','#8b5cf6'];
 let _todoDragId=null;
@@ -331,10 +333,14 @@ const DEV_MODE=/[?&]dev=1(&|$)/.test(location.search);
 const DEV_DB_KEY='mgmt_dev_db';
 const SAMPLE_DATA={
   clients:[
-    {id:1,name:'Petr Novák',company:'Novák Trading s.r.o.',email:'petr@novaktrading.cz',phone:'+420 601 111 222',address:'Hlavní 12',city:'Praha',zip:'11000',ico:'12345678',dic:'CZ12345678',notes:'Pravidelný klient, platí včas.',color:'#3b82f6'},
+    {id:1,name:'Petr Novák',company:'Novák Trading s.r.o.',email:'petr@novaktrading.cz',phone:'+420 601 111 222',address:'Hlavní 12',city:'Praha',zip:'11000',ico:'12345678',dic:'CZ12345678',notes:'Pravidelný klient, platí včas.',color:'#3b82f6',groupId:1},
     {id:2,name:'Jana Dvořáková',company:'',email:'jana.dvorakova@email.cz',phone:'+420 602 333 444',address:'Nádražní 5',city:'Brno',zip:'60200',ico:'',dic:'',notes:'',color:'#10b981'},
     {id:3,name:'Tomáš Král',company:'Král Design',email:'tomas@kraldesign.cz',phone:'+420 603 555 666',address:'Květná 8',city:'Ostrava',zip:'70200',ico:'87654321',dic:'CZ87654321',notes:'Preferuje komunikaci mailem.',color:'#f59e0b'},
-    {id:4,name:'Eva Malá',company:'Malá & partneři',email:'eva@malapartneri.cz',phone:'+420 604 777 888',address:'Dlouhá 22',city:'Plzeň',zip:'30100',ico:'11223344',dic:'CZ11223344',notes:'',color:'#8b5cf6'}
+    {id:4,name:'Eva Malá',company:'Malá & partneři',email:'eva@malapartneri.cz',phone:'+420 604 777 888',address:'Dlouhá 22',city:'Plzeň',zip:'30100',ico:'11223344',dic:'CZ11223344',notes:'',color:'#8b5cf6'},
+    {id:5,name:'Petr Novák',company:'Novák Retail a.s.',email:'retail@novaktrading.cz',phone:'',address:'Hlavní 12',city:'Praha',zip:'11000',ico:'23456789',dic:'CZ23456789',notes:'',color:'#60a5fa',groupId:1}
+  ],
+  groups:[
+    {id:1,name:'Novák',color:'#3b82f6',notes:'Jeden zákazník, fakturace na dvě firmy.'}
   ],
   orders:[
     {id:1,name:'Redesign e-shopu',clientId:1,description:'Kompletní redesign e-shopu včetně nového katalogu produktů.',price:85000,currency:'CZK',deadline:'2026-08-15',created:'2026-06-01',noInvoice:false,paidDate:'',color:'#3b82f6',status:'active',delivered:'',milestones:JSON.stringify([{label:'Návrh UI',date:'2026-06-20',note:'',done:true},{label:'Frontend',date:'2026-07-20',note:'',done:true},{label:'Testování',date:'2026-08-05',note:'',done:false}])},
@@ -528,11 +534,11 @@ function normalizeInvoices(invs){
 // zápisy vždy čekají, než doběhne načtení čerstvých dat ze serveru.
 const CACHE_DB_KEY='mgmt_db_cache_v1';
 var _loadP=Promise.resolve();var _dbLoaded=false;var _curDetail=null;var _syncN=0;
-function applyData(d){DB.clients=d.clients||[];DB.orders=d.orders||[];DB.entries=d.entries||[];DB.invoices=normalizeInvoices(d.invoices||[]);DB.expenses=d.expenses||[];DB.notes=d.notes||[];DB.todos=d.todos||[];DB.profile=d.profile||[];_hasProfileSheet=DEV_MODE||Array.isArray(d.profile);}
+function applyData(d){DB.clients=d.clients||[];DB.orders=d.orders||[];DB.entries=d.entries||[];DB.invoices=normalizeInvoices(d.invoices||[]);DB.expenses=d.expenses||[];DB.notes=d.notes||[];DB.todos=d.todos||[];DB.profile=d.profile||[];DB.groups=d.groups||[];_hasProfileSheet=DEV_MODE||Array.isArray(d.profile);}
 function saveDbCache(){if(DEV_MODE||!_dbLoaded)return;try{localStorage.setItem(CACHE_DB_KEY,JSON.stringify({t:Date.now(),db:DB}));}catch(err){}}
 function readDbCache(){if(DEV_MODE)return null;try{var c=JSON.parse(localStorage.getItem(CACHE_DB_KEY)||'null');return c&&c.db?c:null;}catch(err){return null;}}
 // render() neumí detail zakázky/klienta — tohle překreslí i je
-function rerender(){if(curView==='orderDetail'&&_curDetail)vOrderDetail(_curDetail);else if(curView==='clientDetail'&&_curDetail)vClientDetail(_curDetail);else render();}
+function rerender(){if(curView==='orderDetail'&&_curDetail)vOrderDetail(_curDetail);else if(curView==='clientDetail'&&_curDetail)vClientDetail(_curDetail);else if(curView==='groupDetail'&&_curDetail)vGroupDetail(_curDetail);else render();}
 function syncOn(txt){_syncN++;var s=$('sync');s.textContent=txt||'⟳ Ukládám…';s.style.display='block';}
 function syncOff(){_syncN=Math.max(0,_syncN-1);if(!_syncN)$('sync').style.display='none';}
 
@@ -627,8 +633,8 @@ function confirmAction(msg,label,cb){
 function closeConfirm(){$('confirm-ov').classList.remove('open');}
 
 var NAV_BACK=[],_goingBack=false;
-function pushBack(view,id){if(_goingBack)return;if(curView===view&&_curDetail===id)return;NAV_BACK.push(curView==='orderDetail'||curView==='clientDetail'?{v:curView,id:_curDetail}:{v:curView});if(NAV_BACK.length>30)NAV_BACK.shift();}
-function goBack(fallback){var p=NAV_BACK.pop();_goingBack=true;try{if(!p)sv(fallback||'dashboard');else if(p.v==='orderDetail'&&go(p.id))vOrderDetail(p.id);else if(p.v==='clientDetail'&&gc(p.id))vClientDetail(p.id);else sv(p.v==='orderDetail'?'orders':p.v==='clientDetail'?'clients':p.v);}finally{_goingBack=false;}}
+function pushBack(view,id){if(_goingBack)return;if(curView===view&&_curDetail===id)return;NAV_BACK.push(curView==='orderDetail'||curView==='clientDetail'||curView==='groupDetail'?{v:curView,id:_curDetail}:{v:curView});if(NAV_BACK.length>30)NAV_BACK.shift();}
+function goBack(fallback){var p=NAV_BACK.pop();_goingBack=true;try{if(!p)sv(fallback||'dashboard');else if(p.v==='orderDetail'&&go(p.id))vOrderDetail(p.id);else if(p.v==='clientDetail'&&gc(p.id))vClientDetail(p.id);else if(p.v==='groupDetail'&&gg(p.id))vGroupDetail(p.id);else sv(p.v==='orderDetail'?'orders':p.v==='clientDetail'||p.v==='groupDetail'?'clients':p.v);}finally{_goingBack=false;}}
 function backBtn(fb){return '<button class="btn bg btn-sm" onclick="goBack(\''+fb+'\')">← Zpět</button>';}
 function nav(el){NAV_BACK=[];var v=el.dataset.v;document.querySelectorAll('.ni,.tb').forEach(function(n){n.classList.toggle('act',n.dataset.v===v);});curView=v;SEARCH='';TIME_SEL=null;render();closeSidebar();}
 function sv(v){document.querySelectorAll('.ni,.tb').forEach(function(n){n.classList.toggle('act',n.dataset.v===v);});curView=v;SEARCH='';TIME_SEL=null;render();}
@@ -907,6 +913,25 @@ function clientRankCmp(a,b){
   var ra=r(a),rb=r(b);if(rb.c!==ra.c)return rb.c-ra.c;if(rb.v!==ra.v)return rb.v-ra.v;
   var na=gc(a),nb=gc(b);return String(na?na.company||na.name:'').localeCompare(String(nb?nb.company||nb.name:''),'cs');
 }
+// ═══ SKUPINY KLIENTŮ ═══ skupina = jeden zákazník s více právnickými subjekty (clients.groupId → groups.id).
+// Zakázky i faktury patří dál konkrétnímu subjektu; skupina jen sčítá a seskupuje.
+const gg=id=>DB.groups.find(g=>g.id===Number(id));
+function clGroupId(cid){var c=gc(cid);var g=c?Number(c.groupId)||0:0;return g&&gg(g)?g:0;}
+function groupMembers(gid){gid=Number(gid);return DB.clients.filter(function(c){return Number(c.groupId)===gid;});}
+// Jednotka „zákazník“ pro seskupování: skupina 'g5', klient bez skupiny 'c3', bez klienta 'c0'
+function custKey(cid){cid=Number(cid)||0;var g=cid?clGroupId(cid):0;return g?'g'+g:'c'+cid;}
+function custIds(key){var n=Number(key.slice(1));return key[0]==='g'?groupMembers(n).map(function(c){return c.id;}):(n?[n]:[]);}
+function custName(key){var n=Number(key.slice(1));if(key[0]==='g'){var g=gg(n);return g?g.name:'';}var c=gc(n);return c?c.company||c.name:'Bez klienta';}
+function custColor(key){var n=Number(key.slice(1));var x=key[0]==='g'?gg(n):gc(n);return x&&x.color||'#8a8780';}
+function custOpen(key){var n=Number(key.slice(1));return key[0]==='g'?'vGroupDetail('+n+')':n?'vClientDetail('+n+')':'';}
+function custRankCmp(a,b){
+  if(a===b)return 0;if(a==='c0')return 1;if(b==='c0')return -1;
+  var r=function(k){var ids={};custIds(k).forEach(function(i){ids[i]=1;});var os=DB.orders.filter(function(o){return ids[Number(o.clientId)];});return{c:os.length,v:os.reduce(function(s,o){return s+(o.price||0);},0)};};
+  var ra=r(a),rb=r(b);if(rb.c!==ra.c)return rb.c-ra.c;if(rb.v!==ra.v)return rb.v-ra.v;
+  return custName(a).localeCompare(custName(b),'cs');
+}
+// Název subjektu, u člena skupiny s předponou skupiny („Novák · Novák Retail a.s.“)
+function clLabel(cid){var c=gc(cid);if(!c)return '';var n=c.company||c.name;var g=gg(clGroupId(cid));return g&&g.name!==n?g.name+' · '+n:n;}
 function kpi(label,val,sub,onclick,valStyle){
   return '<div class="mc"'+(onclick?' onclick="'+onclick+'"':'')+'><div class="lbl" style="margin:0">'+label+'</div><div class="v"'+(valStyle?' style="'+valStyle+'"':'')+'>'+val+'</div>'+(sub?'<div class="s">'+sub+'</div>':'')+'</div>';
 }
@@ -962,7 +987,7 @@ function vDash(){
   var ordRows=actSorted.map(function(o){
     var cl=gc(o.clientId);var pr=ordListProfit(o);var isR=TS.running&&TS.orderId===o.id;
     return '<tr'+(isR?' class="run"':'')+' style="cursor:pointer" onclick="vOrderDetail('+o.id+')">'
-      +'<td class="oname" style="padding-left:12px"><div class="nm">'+e(o.name)+'</div><div class="sub">'+e(cl&&(cl.company||cl.name)||'—')+'</div><div class="sub mstate">'+(o.deadline?(dLeft(o)<0?plDays(dLeft(o))+' po termínu':'do '+fmtD(o.deadline)):'průběžná')+'</div></td>'
+      +'<td class="oname" style="padding-left:12px"><div class="nm">'+e(o.name)+'</div><div class="sub">'+e(clLabel(o.clientId)||'—')+'</div><div class="sub mstate">'+(o.deadline?(dLeft(o)<0?plDays(dLeft(o))+' po termínu':'do '+fmtD(o.deadline)):'průběžná')+'</div></td>'
       +'<td class="h5">'+termCell(o)+'</td>'
       +'<td class="r mono money nw">'+fmtM(ordListValue(o))+'</td>'
       +'<td class="r mono nw h1">'+fmtDur(ts(o.id))+'</td>'
@@ -990,10 +1015,13 @@ function vDash(){
 }
 
 // Souhrn klienta pro seznam i detail
-function clientStats(id){
-  var os=DB.orders.filter(function(o){return Number(o.clientId)===id;});
+function clientStats(id){return clientsStats([id]);}
+// Souhrn za víc subjektů najednou (skupina) — faktura se počítá jen jednou, i když patří víc subjektům
+function clientsStats(ids){
+  var set={};ids.forEach(function(i){set[Number(i)]=1;});
+  var os=DB.orders.filter(function(o){return set[Number(o.clientId)];});
   var oids={};os.forEach(function(o){oids[o.id]=1;});
-  var invs=DB.invoices.filter(function(i){return Number(i.clientId)===id||invOrderIdsOf(i).some(function(x){return oids[x];});});
+  var invs=DB.invoices.filter(function(i){return set[Number(i.clientId)]||invOrderIdsOf(i).some(function(x){return oids[x];});});
   var sum=function(l){return l.reduce(function(s,i){return s+(i.amount||0);},0);};
   var cash=os.filter(function(o){return isNoInv(o)&&o.paidDate;}).reduce(function(s,o){return s+(o.price||0);},0);
   var waiting=invs.filter(function(i){return i.status==='sent';});
@@ -1003,21 +1031,38 @@ function clientStats(id){
     sec:DB.entries.filter(function(x){return oids[x.orderId];}).reduce(function(s,x){return s+(x.duration||0);},0)};
 }
 function vClients(){
-  var list=sFilter(DB.clients,SEARCH,['name','company','email','phone','ico']);
-  list=list.slice().sort(function(a,b){return clientRankCmp(a.id,b.id);});
-  var rows=list.map(function(c){var st=clientStats(c.id);
-    return '<tr style="cursor:pointer" onclick="vClientDetail('+c.id+')">'
-      +'<td><div style="display:flex;align-items:center;gap:10px"><span class="dot" style="background:'+e(c.color||'#8a8780')+'"></span><div style="min-width:0"><div class="nm">'+e(c.company||c.name)+'</div>'+(c.company?'<div class="sub">'+e(c.name)+'</div>':'')+'</div></div></td>'
-      +'<td style="font-size:13px;min-width:200px">'+(c.email?'<div style="overflow-wrap:anywhere">'+e(c.email)+'</div>':'')+(c.phone?'<div class="sub mono" style="white-space:nowrap">'+e(c.phone)+'</div>':'')+(!c.email&&!c.phone?'<span style="color:var(--tx4)">—</span>':'')+'</td>'
-      +'<td class="r" style="white-space:nowrap"><span class="mono">'+st.orders.length+'</span>'+(st.active?'<div class="sub">'+st.active+' rozpracovan'+(st.active===1?'á':st.active<5?'é':'ých')+'</div>':'')+'</td>'
+  var q=SEARCH;
+  var list=sFilter(DB.clients,q,['name','company','email','phone','ico',function(c){var g=gg(clGroupId(c.id));return g?g.name:'';}]);
+  // Seskupení: skupina = řádek se součty + její subjekty pod ním; klient bez skupiny = samostatný řádek
+  var units={};list.forEach(function(c){var k=custKey(c.id);(units[k]=units[k]||[]).push(c);});
+  DB.groups.forEach(function(g){var k='g'+g.id;if(!units[k]&&!groupMembers(g.id).length&&(!q||String(g.name).toLowerCase().indexOf(q.toLowerCase())>=0))units[k]=[];});
+  var statCells=function(st){
+    return '<td class="r" style="white-space:nowrap"><span class="mono">'+st.orders.length+'</span>'+(st.active?'<div class="sub">'+st.active+' rozpracovan'+(st.active===1?'á':st.active<5?'é':'ých')+'</div>':'')+'</td>'
       +'<td class="r mono money" style="white-space:nowrap">'+fmtM(st.value)+'</td>'
       +'<td class="r mono" style="white-space:nowrap;color:var(--ok)">'+fmtM(st.paid)+'</td>'
       +'<td class="r" style="white-space:nowrap">'+(st.waiting?'<span class="mono" style="color:'+(st.overdue?'var(--er)':'var(--ac)')+'">'+fmtM(st.waiting)+'</span>'+(st.overdue?'<div class="sub" style="color:var(--er)">po splatnosti</div>':''):'<span style="color:var(--tx4)">—</span>')+'</td>'
-      +'<td class="r mono" style="white-space:nowrap;font-size:13px">'+fmtDur(st.sec)+'</td>'
-      +'<td class="r">'+menuHTML([{t:'Upravit',ic:'edit',on:'openCM('+c.id+')'},{t:'Smazat',ic:'trash',dz:1,on:'delC('+c.id+')'}],'Akce klienta')+'</td></tr>';
+      +'<td class="r mono" style="white-space:nowrap;font-size:13px">'+fmtDur(st.sec)+'</td>';
+  };
+  var grpRow=function(gid){var g=gg(gid);var mem=groupMembers(gid);var st=clientsStats(mem.map(function(c){return c.id;}));
+    return '<tr class="cgrp" style="cursor:pointer" onclick="vGroupDetail('+gid+')">'
+      +'<td><div style="display:flex;align-items:center;gap:10px"><span class="dot" style="width:10px;height:10px;background:'+e(g.color||'#8a8780')+'"></span><div style="min-width:0"><div class="nm" style="font-weight:600">'+e(g.name)+'</div><div class="sub">skupina · '+mem.length+' '+(mem.length===1?'subjekt':mem.length<5&&mem.length>0?'subjekty':'subjektů')+'</div></div></div></td>'
+      +'<td></td>'+statCells(st)
+      +'<td class="r">'+menuHTML([{t:'Upravit skupinu',ic:'edit',on:'openGM('+gid+')'},{t:'Přidat subjekt',on:'openCM(0,'+gid+')'},{t:'Smazat skupinu',ic:'trash',dz:1,on:'delG('+gid+')'}],'Akce skupiny')+'</td></tr>';
+  };
+  var rows=Object.keys(units).sort(custRankCmp).map(function(k){
+    if(k[0]==='g')return grpRow(Number(k.slice(1)))+units[k].sort(function(a,b){return clientRankCmp(a.id,b.id);}).map(function(c){return cliRow(c,true);}).join('');
+    return units[k].map(function(c){return cliRow(c,false);}).join('');
   }).join('');
-  html('<div class="ph"><div><h1>Klienti</h1><div class="sub">'+DB.clients.length+' '+(DB.clients.length===1?'klient':DB.clients.length<5&&DB.clients.length>0?'klienti':'klientů')+' · seřazeno podle počtu zakázek</div></div>'
-    +'<div class="acts"><button class="btn bg btn-sm" onclick="expClients()" aria-label="Exportovat klienty do CSV" title="Export CSV">'+ic('download',15)+'</button><button class="btn bp" onclick="openCM()">+ Nový klient</button></div></div>'
+  function cliRow(c,inG){var st=clientStats(c.id);
+    return '<tr'+(inG?' class="cmem"':'')+' style="cursor:pointer" onclick="vClientDetail('+c.id+')">'
+      +'<td><div style="display:flex;align-items:center;gap:10px"><span class="dot" style="background:'+e(c.color||'#8a8780')+'"></span><div style="min-width:0"><div class="nm">'+e(c.company||c.name)+'</div>'+(c.company?'<div class="sub">'+e(c.name)+'</div>':'')+'</div></div></td>'
+      +'<td style="font-size:13px;min-width:200px">'+(c.email?'<div style="overflow-wrap:anywhere">'+e(c.email)+'</div>':'')+(c.phone?'<div class="sub mono" style="white-space:nowrap">'+e(c.phone)+'</div>':'')+(!c.email&&!c.phone?'<span style="color:var(--tx4)">—</span>':'')+'</td>'
+      +statCells(st)
+      +'<td class="r">'+menuHTML([{t:'Upravit',ic:'edit',on:'openCM('+c.id+')'},{t:'Smazat',ic:'trash',dz:1,on:'delC('+c.id+')'}],'Akce klienta')+'</td></tr>';
+  }
+  var nG=DB.groups.length;
+  html('<div class="ph"><div><h1>Klienti</h1><div class="sub">'+DB.clients.length+' '+(DB.clients.length===1?'klient':DB.clients.length<5&&DB.clients.length>0?'klienti':'klientů')+(nG?' · '+nG+' '+(nG===1?'skupina':nG<5?'skupiny':'skupin'):'')+' · seřazeno podle počtu zakázek</div></div>'
+    +'<div class="acts"><button class="btn bg btn-sm" onclick="expClients()" aria-label="Exportovat klienty do CSV" title="Export CSV">'+ic('download',15)+'</button><button class="btn bg" onclick="openGM()">+ Skupina</button><button class="btn bp" onclick="openCM()">+ Nový klient</button></div></div>'
     +'<div style="display:flex;justify-content:flex-end;margin-bottom:16px">'+searchBox('Jméno, firma, e-mail, IČO')+'</div>'
     +'<section class="card flush">'+(rows?'<div class="tbl-wrap"><table class="tbl" style="min-width:860px"><thead><tr><th>Klient</th><th>Kontakt</th><th class="r">Zakázky</th><th class="r">Hodnota</th><th class="r">Zaplaceno</th><th class="r">Čeká</th><th class="r">Čas</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
       :'<div class="empty" style="padding:56px 18px">'+(SEARCH?'Nic neodpovídá hledání':'Zatím žádní klienti')+'</div>')+'</section>');
@@ -1046,8 +1091,9 @@ function vClientDetail(id){
   var kv=function(l,v){return v?'<div style="display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--bd2);font-size:14px"><span style="width:72px;flex-shrink:0;color:var(--tx3);font-size:13px">'+l+'</span><span style="min-width:0;overflow-wrap:anywhere">'+v+'</span></div>':'';};
   var addr=[c.address,[c.zip,c.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   var contact=kv('E-mail',c.email?'<a href="mailto:'+e(c.email)+'" style="color:var(--tx)">'+e(c.email)+'</a>':'')+kv('Telefon',c.phone?'<a href="tel:'+e(String(c.phone).replace(/\s/g,''))+'" style="color:var(--tx)" class="mono">'+e(c.phone)+'</a>':'')+kv('Adresa',e(addr))+kv('IČO',c.ico?'<span class="mono">'+e(c.ico)+'</span>':'')+kv('DIČ',c.dic?'<span class="mono">'+e(c.dic)+'</span>':'');
-  html('<div class="crumb" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">'+backBtn('clients')+'<span><a onclick="sv(\'clients\')">Klienti</a> / '+e(c.company||c.name)+'</span></div>'
-    +'<div class="ph" style="align-items:flex-start"><div style="min-width:0"><div style="display:flex;align-items:center;gap:10px"><span class="dot" style="width:10px;height:10px;background:'+e(c.color||'#8a8780')+'"></span><h1>'+e(c.company||c.name)+'</h1></div>'+(c.company?'<div class="sub" style="margin-top:6px;font-size:14px">'+e(c.name)+'</div>':'')+'</div>'
+  var cg=gg(clGroupId(id));
+  html('<div class="crumb" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">'+backBtn('clients')+'<span><a onclick="sv(\'clients\')">Klienti</a> / '+(cg?'<a onclick="vGroupDetail('+cg.id+')">'+e(cg.name)+'</a> / ':'')+e(c.company||c.name)+'</span></div>'
+    +'<div class="ph" style="align-items:flex-start"><div style="min-width:0"><div style="display:flex;align-items:center;gap:10px"><span class="dot" style="width:10px;height:10px;background:'+e(c.color||'#8a8780')+'"></span><h1>'+e(c.company||c.name)+'</h1></div>'+(c.company?'<div class="sub" style="margin-top:6px;font-size:14px">'+e(c.name)+'</div>':'')+(cg?'<div class="sub" style="margin-top:6px;font-size:13px">Skupina <a onclick="vGroupDetail('+cg.id+')" style="cursor:pointer;color:var(--tx);font-weight:600">'+e(cg.name)+'</a> · '+(groupMembers(cg.id).length-1)+' další subjekt'+(groupMembers(cg.id).length-1===1?'':groupMembers(cg.id).length-1<5&&groupMembers(cg.id).length-1>0?'y':'ů')+'</div>':'')+'</div>'
     +'<div class="acts"><button class="btn bg" onclick="openCM('+id+')">'+ic('edit',15)+'Upravit</button><button class="btn bp" onclick="openOM()">+ Zakázka</button>'+menuHTML([{t:'Smazat klienta',ic:'trash',dz:1,on:'delC('+id+')'}],'Další akce s klientem')+'</div></div>'
     +'<div class="mpanel" style="margin-bottom:20px">'
     +kpi('Zakázky',String(st.orders.length),st.active?st.active+' rozpracovan'+(st.active===1?'á':st.active<5?'é':'ých'):'nic rozpracovaného')
@@ -1064,6 +1110,53 @@ function vClientDetail(id){
     +'<section class="card" style="padding:16px 18px"><h2 class="lbl" style="margin:0 0 4px">Kontakt</h2>'
     +(contact||'<div class="empty" style="padding:14px 0">Bez kontaktních údajů</div>')
     +(c.notes?'<div style="margin-top:12px;background:var(--bg);border-radius:10px;padding:12px;font-size:14px;color:var(--tx2);line-height:1.55;white-space:pre-wrap">'+e(c.notes)+'</div>':'')
+    +'</section></div>');
+}
+
+// Detail skupiny: součty za všechny subjekty, zakázky a faktury se sloupcem Subjekt, seznam subjektů
+function vGroupDetail(gid){
+  gid=Number(gid);var g=gg(gid);if(!g)return sv('clients');pushBack('groupDetail',gid);curView='groupDetail';_curDetail=gid;
+  document.querySelectorAll('.ni,.tb').forEach(function(n){n.classList.toggle('act',n.dataset.v==='clients');});
+  var mem=groupMembers(gid).sort(function(a,b){return clientRankCmp(a.id,b.id);});
+  var st=clientsStats(mem.map(function(c){return c.id;}));
+  var subj=function(cid){var c=gc(cid);return c?'<a onclick="event.stopPropagation();vClientDetail('+c.id+')" style="cursor:pointer;color:var(--tx2)">'+e(c.company||c.name)+'</a>':'<span style="color:var(--tx4)">—</span>';};
+  var os=st.orders.slice().sort(function(a,b){
+    var w=function(o){return o.status==='active'?0:o.status==='completed'?1:2;};
+    if(w(a)!==w(b))return w(a)-w(b);
+    if(!a.deadline&&!b.deadline)return 0;if(!a.deadline)return 1;if(!b.deadline)return -1;
+    return String(b.deadline).localeCompare(String(a.deadline));
+  });
+  var orows=os.map(function(o){var s=ordState(o);
+    return '<tr style="cursor:pointer" onclick="vOrderDetail('+o.id+')"><td><div style="display:flex;align-items:center;gap:10px"><span class="dot" style="background:'+e(o.color||'#8a8780')+'"></span><span class="nm">'+e(o.name)+'</span></div></td>'
+      +'<td style="font-size:13px">'+subj(o.clientId)+'</td>'
+      +'<td><span class="pill '+s.c+'">'+s.t+'</span></td>'
+      +'<td class="mono" style="font-size:13px;white-space:nowrap">'+(o.deadline?fmtD(o.deadline):'—')+'</td>'
+      +'<td class="r mono money" style="white-space:nowrap">'+fmtM(ordValue(o))+'</td>'
+      +'<td class="r">'+playBtn(o)+'</td></tr>';}).join('');
+  var irows=st.invs.slice().sort(function(a,b){return String(b.number||'').localeCompare(String(a.number||''),undefined,{numeric:true});}).map(function(i){
+    var od=invIsOverdue(i);var sc=i.status==='paid'?{c:'ok',l:'Zaplaceno'}:od?{c:'er',l:'Po splatnosti'}:i.status==='sent'?{c:'wa',l:'Čeká'}:{c:'',l:'Koncept'};
+    return '<tr><td class="mono" style="font-weight:600">'+e(i.number)+'</td><td style="font-size:13px">'+subj(i.clientId)+'</td><td class="mono" style="font-size:13px">'+fmtD(i.issued)+'</td><td><span class="pill '+sc.c+'">'+sc.l+'</span></td><td class="r mono" style="white-space:nowrap">'+fmtM(i.amount,i.currency)+'</td><td class="r"><button class="ib ghost" onclick="printInv('+i.id+')" aria-label="Tisk faktury '+e(i.number)+'" title="Tisk">'+ic('printer',15)+'</button></td></tr>';}).join('');
+  var mrows=mem.map(function(c){var cs=clientStats(c.id);
+    return '<div onclick="vClientDetail('+c.id+')" style="cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd2)"><span class="dot" style="background:'+e(c.color||'#8a8780')+'"></span><div style="min-width:0;flex:1"><div style="font-size:14px;font-weight:500">'+e(c.company||c.name)+'</div><div class="sub" style="font-size:12px">'+(c.ico?'IČO <span class="mono">'+e(c.ico)+'</span> · ':'')+cs.orders.length+' '+(cs.orders.length===1?'zakázka':cs.orders.length<5&&cs.orders.length>0?'zakázky':'zakázek')+'</div></div><span class="mono money" style="font-size:13px">'+fmtM(cs.value)+'</span></div>';}).join('');
+  var nm=mem.length;
+  html('<div class="crumb" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">'+backBtn('clients')+'<span><a onclick="sv(\'clients\')">Klienti</a> / '+e(g.name)+'</span></div>'
+    +'<div class="ph" style="align-items:flex-start"><div style="min-width:0"><div style="display:flex;align-items:center;gap:10px"><span class="dot" style="width:10px;height:10px;background:'+e(g.color||'#8a8780')+'"></span><h1>'+e(g.name)+'</h1></div><div class="sub" style="margin-top:6px;font-size:14px">Skupina · '+nm+' '+(nm===1?'subjekt':nm<5&&nm>0?'subjekty':'subjektů')+'</div></div>'
+    +'<div class="acts"><button class="btn bg" onclick="openGM('+gid+')">'+ic('edit',15)+'Upravit</button><button class="btn bp" onclick="openOM()">+ Zakázka</button>'+menuHTML([{t:'Přidat nový subjekt',on:'openCM(0,'+gid+')'},{t:'Smazat skupinu',ic:'trash',dz:1,on:'delG('+gid+')'}],'Další akce se skupinou')+'</div></div>'
+    +'<div class="mpanel" style="margin-bottom:20px">'
+    +kpi('Zakázky',String(st.orders.length),st.active?st.active+' rozpracovan'+(st.active===1?'á':st.active<5?'é':'ých'):'nic rozpracovaného')
+    +kpi('Hodnota zakázek',fmtM(st.value),'všechny subjekty, včetně archivovaných',null,'color:var(--ac)')
+    +kpi('Zaplaceno',fmtM(st.paid),st.waiting?'<span style="color:'+(st.overdue?'var(--er)':'var(--tx3)')+'">čeká '+fmtM(st.waiting)+(st.overdue?' · po splatnosti':'')+'</span>':'nic nečeká',null,'color:var(--ok)')
+    +kpi('Odpracováno',fmtDur(st.sec),st.sec>0&&st.paid>0?'reálně '+fmtM(Math.round(st.paid/(st.sec/3600)))+'/h':'')
+    +'</div>'
+    +'<div class="dgrid">'
+    +'<div style="display:flex;flex-direction:column;gap:20px;min-width:0">'
+    +'<section class="card flush"><div class="ch"><h2>Zakázky</h2><span class="mono" style="font-size:12px;color:var(--tx3)">'+os.length+'</span></div>'
+    +(orows?'<div class="tbl-wrap"><table class="tbl" style="min-width:620px"><thead><tr><th>Zakázka</th><th>Subjekt</th><th>Stav</th><th>Termín</th><th class="r">Hodnota</th><th></th></tr></thead><tbody>'+orows+'</tbody></table></div>':'<div class="empty">Zatím žádné zakázky</div>')+'</section>'
+    +(irows?'<section class="card flush"><div class="ch"><h2>Faktury</h2><span class="mono" style="font-size:12px;color:var(--tx3)">'+st.invs.length+'</span></div><div class="tbl-wrap"><table class="tbl" style="min-width:560px"><thead><tr><th>Číslo</th><th>Odběratel</th><th>Vystaveno</th><th>Stav</th><th class="r">Částka</th><th></th></tr></thead><tbody>'+irows+'</tbody></table></div></section>':'')
+    +'</div>'
+    +'<section class="card" style="padding:16px 18px"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><h2 class="lbl" style="margin:0">Subjekty</h2><button class="btn bq btn-sm" onclick="openGM('+gid+')">Spravovat</button></div>'
+    +(mrows||'<div class="empty" style="padding:14px 0">Ve skupině zatím nejsou žádní klienti</div>')
+    +(g.notes?'<div style="margin-top:12px;background:var(--bg);border-radius:10px;padding:12px;font-size:14px;color:var(--tx2);line-height:1.55;white-space:pre-wrap">'+e(g.notes)+'</div>':'')
     +'</section></div>');
 }
 
@@ -1089,7 +1182,7 @@ function expCell(o){
     +(un.length?'nezaplaceno'+(unSum<tot?' '+fmtM(unSum):''):'zaplaceno')+'</div>';
 }
 function vOrders(){
-  var srch=function(l){return sFilter(l,SEARCH,['name','description',function(o){var cl=gc(o.clientId);return cl?cl.company||cl.name:'';}]);};
+  var srch=function(l){return sFilter(l,SEARCH,['name','description',function(o){return clLabel(o.clientId);}]);};
   var act=DB.orders.filter(function(o){return o.status==='active';});
   var tabsDef=[
     {k:'active',l:'Rozpracované',f:function(o){return o.status==='active';}},
@@ -1117,7 +1210,7 @@ function vOrders(){
     else items.push({t:'Odevzdat',ic:'upload',on:'deliverO('+o.id+')'},{t:'Dokončit',ic:'check',on:'completeO('+o.id+')'});
     items.push({t:'Archivovat',ic:'archive',on:'archO('+o.id+')'},{t:'Smazat',ic:'trash',dz:1,on:'delO('+o.id+')'});
     return '<tr'+(isR?' class="run"':'')+' style="cursor:pointer" onclick="vOrderDetail('+o.id+')">'
-      +'<td class="oname"><div class="nm">'+e(o.name)+'</div>'+(o.description?'<div class="sub desc">'+e(o.description)+'</div>':'')
+      +'<td class="oname"><div class="nm">'+e(o.name)+'</div>'+(clGroupId(o.clientId)?'<div class="sub" style="color:var(--tx2)">'+e((gc(o.clientId).company||gc(o.clientId).name))+'</div>':'')+(o.description?'<div class="sub desc">'+e(o.description)+'</div>':'')
       +'<div class="sub mstate" style="'+(pill.c==='er'?'color:var(--er);font-weight:600':pill.c==='wa'?'color:var(--ac);font-weight:600':'')+'">'+mrel+'</div></td>'
       +'<td class="h5"><span class="pill '+pill.c+'">'+pill.t+'</span>'+(isNoInv(o)&&o.deadline?'<div style="margin-top:4px"><span class="pill ok">Bez fakt.</span></div>':'')+'</td>'
       +'<td class="h5">'+termCell(o)+'</td>'
@@ -1128,12 +1221,12 @@ function vOrders(){
       +'<td class="r h3" style="white-space:nowrap"><div style="display:inline-flex;gap:6px">'+playBtn(o)+menuHTML(items,'Akce zakázky')+'</div></td>'
       +'</tr>';
   }
-  // Skupiny podle klienta; pořadí klientů = důležitost (počet všech zakázek, pak hodnota, pak jméno)
-  var grp={};list.forEach(function(o){var k=Number(o.clientId)||0;(grp[k]=grp[k]||[]).push(o);});
-  var rows=Object.keys(grp).map(Number).sort(clientRankCmp).map(function(k){
-    var os=grp[k];var cl=gc(k);var sub=os.reduce(function(s2,o){return s2+ordListValue(o);},0);
-    return '<tr class="grp"><td colspan="8"><div style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:'+e(cl&&cl.color||'#8a8780')+'"></span>'
-      +(cl?'<a onclick="vClientDetail('+cl.id+')" style="cursor:pointer;color:var(--tx);font-weight:600;font-size:13px">'+e(cl.company||cl.name)+'</a>':'<span style="font-weight:600;font-size:13px">Bez klienta</span>')
+  // Seskupení podle zákazníka (skupina klientů, jinak klient); pořadí = důležitost (počet všech zakázek, pak hodnota, pak jméno)
+  var grp={};list.forEach(function(o){var k=custKey(o.clientId);(grp[k]=grp[k]||[]).push(o);});
+  var rows=Object.keys(grp).sort(custRankCmp).map(function(k){
+    var os=grp[k];var op=custOpen(k);var sub=os.reduce(function(s2,o){return s2+ordListValue(o);},0);
+    return '<tr class="grp"><td colspan="8"><div style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:'+e(custColor(k))+'"></span>'
+      +(op?'<a onclick="'+op+'" style="cursor:pointer;color:var(--tx);font-weight:600;font-size:13px">'+e(custName(k))+'</a>':'<span style="font-weight:600;font-size:13px">Bez klienta</span>')
       +'<span style="color:var(--tx3);font-weight:400">· '+os.length+'</span><span class="mono" style="margin-left:auto;color:var(--tx3);font-weight:400">'+fmtM(sub)+'</span></div></td></tr>'+os.map(rowOf).join('');
   }).join('');
   var tabs='<div class="tabs" role="tablist" aria-label="Filtr zakázek">'+tabsDef.map(function(t){var n=DB.orders.filter(t.f).length;return '<button role="tab" aria-selected="'+(t.k===ORD_TAB)+'" class="'+(t.k===ORD_TAB?'on':'')+'" onclick="setOrdTab(\''+t.k+'\')">'+t.l+' <span class="n">'+n+'</span></button>';}).join('')+'</div>';
@@ -1761,14 +1854,15 @@ function vReports(selYr){
     var oid=inv.orderId||(Array.isArray(inv.orderIds)&&inv.orderIds[0])||null;
     var o=oid?go(Number(oid)):null;
     var c=gc(inv.clientId)||(o?gc(Number(o.clientId)):null);
-    var key=c?String(c.id):'none';
-    if(!clientRev[key])clientRev[key]={name:c?(c.company||c.name):'Bez klienta',color:c?(c.color||'#f59e0b'):'#f59e0b',v:0};
+    // Skupina klientů = jeden řádek za všechny její subjekty
+    var key=c?custKey(c.id):'none';
+    if(!clientRev[key])clientRev[key]={name:c?custName(key):'Bez klienta',color:c?custColor(key):'#f59e0b',v:0};
     clientRev[key].v+=(inv.amount||0);
   });
   yrCashOrds.forEach(function(o){
     var c=gc(Number(o.clientId));
-    var key=c?String(c.id):'none';
-    if(!clientRev[key])clientRev[key]={name:c?(c.company||c.name):'Bez klienta',color:c?(c.color||'#f59e0b'):'#f59e0b',v:0};
+    var key=c?custKey(c.id):'none';
+    if(!clientRev[key])clientRev[key]={name:c?custName(key):'Bez klienta',color:c?custColor(key):'#f59e0b',v:0};
     clientRev[key].v+=(o.price||0);
   });
   var rbc=Object.keys(clientRev).filter(function(k){return k!=='none';}).map(function(k){return clientRev[k];}).filter(function(x){return x.v>0;}).sort(function(a,b){return b.v-a.v;});
@@ -1784,13 +1878,13 @@ function vReports(selYr){
   var eCatH=eCatArr.map(function(p){return '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span style="color:var(--tx2)">'+e(p[0])+'</span><span class="mono" style="font-weight:600">'+fmtM(p[1])+'</span></div><div class="pb"><div class="pf" style="width:'+(p[1]/maxE)*100+'%;background:var(--tx2)"></div></div></div>';}).join('');
   var toInvOrds=DB.orders.filter(function(o){return o.status==='completed'&&o.deadline&&o.price>0&&!isNoInv(o);}).map(function(o){var linked=invsForOrder(o.id);var inv=linked.reduce(function(s,i){return s+invAmtForOrder(i,o.id);},0);return{o:o,inv:inv,rem:o.price-inv};}).filter(function(x){return x.inv>0&&x.rem>0;}).sort(function(a,b){return b.rem-a.rem;});
   var toInvTotal=toInvOrds.reduce(function(s,x){return s+x.rem;},0);
-  var toInvH=toInvOrds.slice(0,8).map(function(x){var cl=gc(x.o.clientId);return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:13px"><span class="dot" style="background:'+e(x.o.color||'#f59e0b')+'"></span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e(x.o.name)+'</span><span style="color:#6b6862;flex-shrink:0;margin-right:8px">'+e(cl?cl.company||cl.name:'')+'</span><span class="mono" style="color:var(--ac);font-weight:700;flex-shrink:0">'+fmtM(x.rem)+'</span></div>';}).join('');
+  var toInvH=toInvOrds.slice(0,8).map(function(x){var cl=gc(x.o.clientId);return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:13px"><span class="dot" style="background:'+e(x.o.color||'#f59e0b')+'"></span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e(x.o.name)+'</span><span style="color:#6b6862;flex-shrink:0;margin-right:8px">'+e(cl?clLabel(cl.id):'')+'</span><span class="mono" style="color:var(--ac);font-weight:700;flex-shrink:0">'+fmtM(x.rem)+'</span></div>';}).join('');
   var tByClient={};
   yrEnts.forEach(function(x){
     var o=go(Number(x.orderId));
     var c=o?gc(Number(o.clientId)):null;
-    var key=c?String(c.id):'none';
-    if(!tByClient[key])tByClient[key]={name:c?(c.company||c.name):'Bez klienta',color:c?(c.color||'#4a4843'):'#4a4843',dur:0};
+    var key=c?custKey(c.id):'none';
+    if(!tByClient[key])tByClient[key]={name:c?custName(key):'Bez klienta',color:c?custColor(key):'#4a4843',dur:0};
     tByClient[key].dur+=(x.duration||0);
   });
   var tByClientArr=Object.keys(tByClient).map(function(k){return tByClient[k];}).sort(function(a,b){return b.dur-a.dur;});
@@ -1803,7 +1897,7 @@ function vReports(selYr){
   var activeOrds=backlogOrders();
   var backlogTotal=backlogSum();
   var backlogSorted=activeOrds.slice().sort(function(a,b){return (b.price||0)-(a.price||0);});
-  var backlogH=backlogSorted.map(function(o){var cl=gc(o.clientId);return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:13px"><span class="dot" style="background:'+e(o.color||'#f59e0b')+'"></span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e(o.name)+'</span><span style="color:#6b6862;flex-shrink:0;margin-right:8px">'+e(cl?cl.company||cl.name:'')+'</span><span class="mono" style="color:var(--ac);font-weight:700;flex-shrink:0">'+fmtM(o.price)+'</span></div>';}).join('');
+  var backlogH=backlogSorted.map(function(o){var cl=gc(o.clientId);return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:13px"><span class="dot" style="background:'+e(o.color||'#f59e0b')+'"></span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e(o.name)+'</span><span style="color:#6b6862;flex-shrink:0;margin-right:8px">'+e(cl?clLabel(cl.id):'')+'</span><span class="mono" style="color:var(--ac);font-weight:700;flex-shrink:0">'+fmtM(o.price)+'</span></div>';}).join('');
   var yrTabs='<div class="tabs" role="tablist" aria-label="Období">'
     +'<button role="tab" aria-selected="'+isAll+'" class="'+(isAll?'on':'')+'" onclick="vReports(\'all\')">Od začátku</button>'
     +allYrs.slice().sort().map(function(y){var on=!isAll&&y===yrS;return '<button role="tab" aria-selected="'+on+'" class="'+(on?'on':'')+'" onclick="vReports(\''+y+'\')">'+y+'</button>';}).join('')+'</div>';
@@ -2037,11 +2131,50 @@ async function saveO(id){
   else await mut('create','orders',{data:Object.assign({},data,{status:'active'})});
   toast(id?'Zakázka aktualizována':'Zakázka vytvořena','success');
 }
-function openCM(id){
+function openCM(id,presetGid){
   var c=id?gc(id):null;FC=c?c.color:autoAssignColor();
-  openModal('<div class="mh">'+(c?'Upravit klienta':'Nový klient')+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px"><div class="fr" style="margin:0"><label class="lbl" for="fn">Jméno *</label><input class="inp" id="fn" value="'+e((c&&c.name||''))+'"></div><div class="fr" style="margin:0"><label class="lbl" for="fco">Firma</label><input class="inp" id="fco" value="'+e((c&&c.company||''))+'"></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px"><div class="fr" style="margin:0"><label class="lbl" for="fem">Email</label><input class="inp" type="email" id="fem" value="'+e((c&&c.email||''))+'"></div><div class="fr" style="margin:0"><label class="lbl" for="fph">Telefon</label><input class="inp" type="text" id="fph" value="'+e((c&&c.phone||''))+'"></div></div><div class="fr"><label class="lbl" for="fad">Adresa</label><input class="inp" id="fad" value="'+e((c&&c.address||''))+'"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px"><div class="fr" style="margin:0"><label class="lbl" for="fci">Město</label><input class="inp" id="fci" value="'+e((c&&c.city||''))+'"></div><div class="fr" style="margin:0"><label class="lbl" for="fzi">PSČ</label><input class="inp" id="fzi" value="'+e((c&&c.zip||''))+'"></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px"><div class="fr" style="margin:0"><label class="lbl" for="fico">IČO</label><input class="inp" id="fico" value="'+e((c&&c.ico||''))+'"></div><div class="fr" style="margin:0"><label class="lbl" for="fdic">DIČ</label><input class="inp" id="fdic" value="'+e((c&&c.dic||''))+'"></div></div><div class="fr"><label class="lbl" for="fno">Poznámky</label><textarea class="inp" id="fno" rows="2" style="resize:vertical">'+e((c&&c.notes||''))+'</textarea></div><div class="fr"><label class="lbl">Barva</label>'+cpick(FC,'FC')+'</div><div class="mfooter"><button class="btn bg" onclick="closeModal()">Zrušit</button><button class="btn bp" onclick="saveC('+((c&&c.id||0))+')">Uložit</button></div>');
+  var curG=c?clGroupId(c.id):(Number(presetGid)||0);
+  var grSel=DB.groups.length?'<div class="fr"><label class="lbl" for="fgr">Skupina</label><select class="inp" id="fgr"><option value="">— bez skupiny —</option>'+DB.groups.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name),'cs');}).map(function(g){return '<option value="'+g.id+'"'+(g.id===curG?' selected':'')+'>'+e(g.name)+'</option>';}).join('')+'</select></div>':'';
+  openModal('<div class="mh">'+(c?'Upravit klienta':'Nový klient')+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px"><div class="fr" style="margin:0"><label class="lbl" for="fn">Jméno *</label><input class="inp" id="fn" value="'+e((c&&c.name||''))+'"></div><div class="fr" style="margin:0"><label class="lbl" for="fco">Firma</label><input class="inp" id="fco" value="'+e((c&&c.company||''))+'"></div></div>'+grSel+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px"><div class="fr" style="margin:0"><label class="lbl" for="fem">Email</label><input class="inp" type="email" id="fem" value="'+e((c&&c.email||''))+'"></div><div class="fr" style="margin:0"><label class="lbl" for="fph">Telefon</label><input class="inp" type="text" id="fph" value="'+e((c&&c.phone||''))+'"></div></div><div class="fr"><label class="lbl" for="fad">Adresa</label><input class="inp" id="fad" value="'+e((c&&c.address||''))+'"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px"><div class="fr" style="margin:0"><label class="lbl" for="fci">Město</label><input class="inp" id="fci" value="'+e((c&&c.city||''))+'"></div><div class="fr" style="margin:0"><label class="lbl" for="fzi">PSČ</label><input class="inp" id="fzi" value="'+e((c&&c.zip||''))+'"></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px"><div class="fr" style="margin:0"><label class="lbl" for="fico">IČO</label><input class="inp" id="fico" value="'+e((c&&c.ico||''))+'"></div><div class="fr" style="margin:0"><label class="lbl" for="fdic">DIČ</label><input class="inp" id="fdic" value="'+e((c&&c.dic||''))+'"></div></div><div class="fr"><label class="lbl" for="fno">Poznámky</label><textarea class="inp" id="fno" rows="2" style="resize:vertical">'+e((c&&c.notes||''))+'</textarea></div><div class="fr"><label class="lbl">Barva</label>'+cpick(FC,'FC')+'</div><div class="mfooter"><button class="btn bg" onclick="closeModal()">Zrušit</button><button class="btn bp" onclick="saveC('+((c&&c.id||0))+')">Uložit</button></div>');
 }
-async function saveC(id){var name=$('fn').value.trim();if(!name)return toast('Zadej jméno','error');var data={name:name,company:$('fco').value,email:$('fem').value,phone:$('fph').value,address:$('fad').value,city:$('fci').value,zip:$('fzi').value,ico:$('fico').value,dic:$('fdic').value,notes:$('fno').value,color:FC};closeModal();if(id)await mut('update','clients',{id:id,data:Object.assign({},gc(id),data)});else await mut('create','clients',{data:data});toast(id?'Klient aktualizován':'Klient vytvořen','success');}
+async function saveC(id){var name=$('fn').value.trim();if(!name)return toast('Zadej jméno','error');var data={name:name,company:$('fco').value,email:$('fem').value,phone:$('fph').value,address:$('fad').value,city:$('fci').value,zip:$('fzi').value,ico:$('fico').value,dic:$('fdic').value,notes:$('fno').value,color:FC};if($('fgr'))data.groupId=Number($('fgr').value)||'';closeModal();if(id)await mut('update','clients',{id:id,data:Object.assign({},gc(id),data)});else await mut('create','clients',{data:data});toast(id?'Klient aktualizován':'Klient vytvořen','success');rerender();}
+
+// Skupina: název, barva, poznámka + zaškrtnutí subjektů (klientů), které do ní patří
+function openGM(id){
+  var g=id?gg(id):null;FC=g?g.color:autoAssignColor();
+  var cls=DB.clients.slice().sort(function(a,b){return String(a.company||a.name).localeCompare(String(b.company||b.name),'cs');});
+  var checks=cls.map(function(c){var cg=clGroupId(c.id);var sel=g&&cg===g.id;var other=cg&&(!g||cg!==g.id)?gg(cg):null;
+    return '<label style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;cursor:pointer"><input type="checkbox" class="grp-cb" value="'+c.id+'"'+(sel?' checked':'')+' style="width:15px;height:15px;accent-color:var(--ac)"><span class="dot" style="background:'+e(c.color||'#8a8780')+'"></span><span style="font-size:13px;font-weight:600">'+e(c.company||c.name)+'</span>'+(c.company?'<span style="font-size:12px;color:var(--tx3)">'+e(c.name)+'</span>':'')+(other?'<span style="font-size:11px;color:var(--ac);margin-left:auto">teď ve skupině '+e(other.name)+'</span>':'')+'</label>';}).join('');
+  openModal('<div class="mh">'+(g?'Upravit skupinu':'Nová skupina')+'</div>'
+    +'<div class="fr"><label class="lbl" for="fgn">Název skupiny *</label><input class="inp" id="fgn" placeholder="např. Novák" value="'+e(g&&g.name||'')+'"></div>'
+    +'<div class="fr"><label class="lbl">Subjekty ve skupině</label><div style="border:1px solid var(--bd);border-radius:10px;max-height:220px;overflow-y:auto;padding:4px">'+(checks||'<div class="empty" style="padding:14px">Zatím žádní klienti</div>')+'</div></div>'
+    +'<div class="fr"><label class="lbl" for="fgno">Poznámka</label><textarea class="inp" id="fgno" rows="2" style="resize:vertical">'+e(g&&g.notes||'')+'</textarea></div>'
+    +'<div class="fr"><label class="lbl">Barva</label>'+cpick(FC,'FC')+'</div>'
+    +'<div class="mfooter"><button class="btn bg" onclick="closeModal()">Zrušit</button><button class="btn bp" onclick="saveG('+(g?g.id:0)+')">Uložit</button></div>');
+}
+async function saveG(id){
+  var name=$('fgn').value.trim();if(!name)return toast('Zadej název skupiny','error');
+  var sel={};document.querySelectorAll('.grp-cb:checked').forEach(function(cb){sel[Number(cb.value)]=1;});
+  var data={name:name,color:FC,notes:$('fgno').value};
+  closeModal();
+  var gid=id;
+  if(id)await mut('update','groups',{id:id,data:Object.assign({},gg(id),data)});
+  else{var d=await mut('create','groups',{data:data});if(!d||!d.id)return;gid=Number(d.id);}
+  // Přiřazení subjektů: zapíší se jen klienti, u kterých se členství opravdu mění
+  var ch=DB.clients.filter(function(c){var inG=Number(c.groupId)===gid;return sel[c.id]?!inG:inG;});
+  for(var i=0;i<ch.length;i++){var c=ch[i];await mut('update','clients',{id:c.id,data:Object.assign({},c,{groupId:sel[c.id]?gid:''})});}
+  toast(id?'Skupina upravena':'Skupina vytvořena','success');
+  if(curView==='groupDetail')vGroupDetail(gid);else render();
+}
+function delG(id){
+  var g=gg(id);if(!g)return;
+  confirmAction('Smazat skupinu „'+g.name+'“? Subjekty, zakázky ani faktury se nesmažou — klienti jen budou zase samostatní.','Smazat',async function(){
+    var mem=groupMembers(id);
+    for(var i=0;i<mem.length;i++)await mut('update','clients',{id:mem[i].id,data:Object.assign({},mem[i],{groupId:''})});
+    await mut('delete','groups',{id:id});
+    toast('Skupina smazána','success');sv('clients');
+  });
+}
 
 // Začátek záznamu času: date (YYYY-MM-DD) + startTime (HH:MM, staré záznamy nemají)
 function pad2(n){return (n<10?'0':'')+n;}
@@ -2120,9 +2253,30 @@ function editInv(id){
   _EDIT_INV=DB.invoices.find(function(x){return Number(x.id)===Number(id);})||null;
   openIM(_EDIT_INV?_EDIT_INV.id:0);
 }
+// Odběratel faktury u skupiny klientů: zakázku lze vyfakturovat na kterýkoli subjekt skupiny.
+// Select se ukáže jen když první zakázka patří do skupiny s víc subjekty; u úpravy je výchozí původní odběratel.
+var INV_CLI_ORIG=0;
+function renderInvCli(orders){
+  var box=$('icli');if(!box)return;
+  var prev=$('fcli')?Number($('fcli').value):0;
+  var base=orders.length?Number(orders[0].clientId)||0:0;
+  var gid=clGroupId(base);var opts=gid?groupMembers(gid):[];
+  if(INV_CLI_ORIG&&opts.length&&!opts.some(function(c){return c.id===INV_CLI_ORIG;})&&gc(INV_CLI_ORIG))opts=opts.concat([gc(INV_CLI_ORIG)]);
+  if(opts.length<2){box.innerHTML='';return;}
+  var has=function(id){return opts.some(function(c){return c.id===id;});};
+  var cur=prev&&has(prev)?prev:INV_CLI_ORIG&&has(INV_CLI_ORIG)?INV_CLI_ORIG:base;
+  box.innerHTML='<div class="fr"><label class="lbl" for="fcli">Odběratel (subjekt skupiny '+e(gg(gid).name)+')</label><select class="inp" id="fcli" data-prev="'+cur+'" onchange="setInvCli(this)">'
+    +opts.map(function(c){return '<option value="'+c.id+'"'+(c.id===cur?' selected':'')+'>'+e(c.company||c.name)+(c.ico?' · IČO '+e(c.ico):'')+'</option>';}).join('')+'</select></div>';
+}
+// Změna odběratele přepíše Příjemce jen když v něm je jméno předchozího odběratele (nebo je prázdný)
+function setInvCli(sel){
+  var old=gc(Number(sel.dataset.prev));var nw=gc(Number(sel.value));sel.dataset.prev=sel.value;
+  var fr=$('frec');if(fr&&nw&&(!fr.value||(old&&fr.value===(old.company||old.name))))fr.value=nw.company||nw.name;
+}
 function openIM(editId){
   INV_EDIT_ID=editId||null;
   var inv=editId?(_EDIT_INV&&Number(_EDIT_INV.id)===Number(editId)?_EDIT_INV:DB.invoices.find(function(x){return Number(x.id)===Number(editId);})):null;
+  INV_CLI_ORIG=inv?Number(inv.clientId)||0:0;
   _EDIT_INV=null;
   // Support both single orderId (legacy) and orderIds array
   var invOrderIds=inv?(Array.isArray(inv.orderIds)&&inv.orderIds.length?inv.orderIds.map(Number):(inv.orderId?[Number(inv.orderId)]:[])):[];
@@ -2148,6 +2302,7 @@ function openIM(editId){
     +'</div>'
     +'<div class="fr"><label class="lbl">Zakázky</label><div style="border:1px solid var(--bd);border-radius:10px;max-height:160px;overflow-y:auto;padding:4px">'+orderChecks+'</div></div>'
     +'<div id="iinfo" style="background:var(--bg-in);border-radius:9px;padding:11px;font-size:12px;color:#6b6862;margin-bottom:13px"></div>'
+    +'<div id="icli"></div>'
     +'<div class="fr"><label class="lbl" for="frec">Příjemce</label><input class="inp" id="frec"></div>'
     +'<div id="iitems"></div>'
     +'<button class="btn bg btn-sm" style="margin-bottom:13px" onclick="addII()">+ Přidat položku</button>'
@@ -2172,13 +2327,14 @@ function updateInvInfo(){
   var oids=getSelectedOrderIds();
   var orders=oids.map(go).filter(Boolean);
   var iinfo=$('iinfo');if(!iinfo)return;
+  renderInvCli(orders);
   if(!orders.length){iinfo.innerHTML='<span style="color:#4a4843">Vyberte alespoň jednu zakázku</span>';return;}
   var totalTime=oids.reduce(function(s,id){return s+ts(id);},0);
   var totalVal=orders.reduce(function(s,o){return s+(o.price||0);},0);
   var totalExp=oids.reduce(function(s,id){return s+expSum(id);},0);
   // Auto-fill příjemce z prvního klienta (jen pokud je prázdný)
   var frec=$('frec');
-  if(frec&&!frec.value){var cl=gc(orders[0].clientId);if(cl)frec.value=cl.company||cl.name;}
+  if(frec&&!frec.value){var cl=gc($('fcli')?$('fcli').value:orders[0].clientId);if(cl)frec.value=cl.company||cl.name;}
   iinfo.innerHTML='<strong style="color:var(--tx)">'+orders.map(function(o){return e(o.name);}).join(', ')+'</strong><br>'
     +'Odpracováno: <span style="color:#4a4843">'+fmtDur(totalTime)+'</span>'
     +' · Hodnota: <span style="color:var(--ac)">'+fmtM(totalVal)+'</span>'
@@ -2262,6 +2418,8 @@ async function saveI(editId){
     if(!ex)return toast('Faktura nenalezena','error');
     var useOid=oids[0]||0;
     var useClient=useOid?((go(useOid)&&go(useOid).clientId)||ex.clientId):ex.clientId;
+    // Výběr odběratele (skupina klientů) má přednost — výchozí hodnota je původní odběratel faktury
+    if($('fcli'))useClient=Number($('fcli').value);
     var updated=Object.assign({},ex,{
       orderId:useOid,
       orderIds:oids,
@@ -2279,7 +2437,7 @@ async function saveI(editId){
     await mut('update','invoices',{id:editId,data:updated});
     toast('Faktura uložena','success');
   }else{
-    var primaryClientId=o?o.clientId:'';
+    var primaryClientId=$('fcli')?Number($('fcli').value):(o?o.clientId:'');
     var baseData={orderId:oid,orderIds:oids,clientId:primaryClientId,recipient:$('frec').value,items:items,amount:amount,currency:$('fcu').value,paymentMethod:$('fpm').value||'prevodem',dueDate:$('fdu').value,note:'',issued:$('fiss').value||today(),duzp:$('fduzp').value||today(),number:$('finv').value||nin(),status:'draft'};
     await mut('create','invoices',{data:baseData});
     toast('Faktura vytvořena','success');

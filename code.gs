@@ -13,10 +13,13 @@
 //  - action "batch" — víc operací v jednom požadavku
 //  - nové sloupce na konci: invoices.paymentMethod, todos.date
 //  - žádná automatická konverze textu začínajícího [ nebo { na pole/objekt
+//
+//  Úpravy 2026-12-01: skupiny klientů — nový list "groups",
+//  nový sloupec na konci clients.groupId (prázdný = bez skupiny)
 // ============================================================
 
 const COLUMNS = {
-  clients:  ["id","name","company","email","phone","address","city","zip","ico","dic","notes","color"],
+  clients:  ["id","name","company","email","phone","address","city","zip","ico","dic","notes","color","groupId"],
   orders:   ["id","clientId","name","description","price","currency","status","stage","created","deadline","color","milestones","delivered","noInvoice","paidDate"],
   entries:  ["id","orderId","description","duration","date","startTime"],
   invoices: ["id","orderId","clientId","number","recipient","items","amount","currency","issued","duzp","dueDate","note","status","paidDate","orderIds","paymentMethod"],
@@ -25,12 +28,14 @@ const COLUMNS = {
   todos:    ["id","text","done","created","color","order","date"],
   // Údaje firmy na fakturách (1 řádek) — sdílené mezi zařízeními. List se vytvoří sám při prvním načtení.
   profile:  ["id","companyName","ico","dic","address","city","zip","email","phone","bankAccount","iban"],
+  // Skupiny klientů (jeden zákazník = víc právnických subjektů). List se vytvoří sám při prvním načtení.
+  groups:   ["id","name","color","notes"],
 };
 
 // Sloupce které musí zůstat jako text (nesmí se konvertovat na číslo)
 const TEXT_COLS   = ["ico","dic","startTime"];
 const DATE_COLS   = ["created","deadline","delivered","issued","duzp","dueDate","paidDate","date"];
-const NUMBER_COLS = ["id","clientId","orderId","price","amount","duration"];
+const NUMBER_COLS = ["id","clientId","orderId","price","amount","duration","groupId"];
 
 const CACHE_KEY   = "getAll_v1";
 const CACHE_TTL   = 300;      // sekund
