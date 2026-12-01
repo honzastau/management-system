@@ -913,7 +913,8 @@ function kpi(label,val,sub,onclick,valStyle){
 function weekStart(dt){var d=new Date(dt||new Date());d.setHours(12,0,0,0);var w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);return d;}
 function secIn(from,to){return DB.entries.filter(function(x){var d=normDate(x.date);return d>=from&&d<=to;}).reduce(function(s,x){return s+(x.duration||0);},0);}
 
-function backlogOrders(){return DB.orders.filter(function(o){return o.status==='active';});}
+// Backlog = aktivní zakázky s pevnou cenou; průběžné (bez termínu) se nepočítají
+function backlogOrders(){return DB.orders.filter(function(o){return o.status==='active'&&o.deadline;});}
 function backlogSum(){return backlogOrders().reduce(function(s,o){return s+(o.price||0);},0);}
 function vDash(){
   var act=DB.orders.filter(function(o){return o.status==='active';});
@@ -1136,10 +1137,8 @@ function vOrders(){
       +'<span style="color:var(--tx3);font-weight:400">· '+os.length+'</span><span class="mono" style="margin-left:auto;color:var(--tx3);font-weight:400">'+fmtM(sub)+'</span></div></td></tr>'+os.map(rowOf).join('');
   }).join('');
   var tabs='<div class="tabs" role="tablist" aria-label="Filtr zakázek">'+tabsDef.map(function(t){var n=DB.orders.filter(t.f).length;return '<button role="tab" aria-selected="'+(t.k===ORD_TAB)+'" class="'+(t.k===ORD_TAB?'on':'')+'" onclick="setOrdTab(\''+t.k+'\')">'+t.l+' <span class="n">'+n+'</span></button>';}).join('')+'</div>';
-  // Hodnota rozpracovaných = jen zakázky s pevnou cenou; průběžné (bez termínu) by sem jinak přinesly součet všech historicky zaplacených faktur
-  var actFixed=act.filter(function(o){return o.deadline||isNoInv(o);});
-  var actRec=act.length-actFixed.length;
-  var actVal=actFixed.reduce(function(s,o){return s+(o.price||0);},0);
+  var actRec=act.length-backlogOrders().length;
+  var actVal=backlogSum();
   html('<div class="ph"><div><h1>Zakázky</h1><div class="sub">'+act.length+' rozpracovan'+(act.length===1?'á':act.length<5&&act.length>0?'é':'ých')+' · v hodnotě <span class="mono">'+fmtM(actVal)+'</span>'+(actRec?' <span style="color:var(--tx3)">(bez '+actRec+' průběžn'+(actRec===1?'é':'ých')+')</span>':'')+'</div></div>'
     +'<div class="acts"><button class="btn bp" onclick="openOM()">+ Nová zakázka</button></div></div>'
     +'<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px">'+tabs+searchBox('Hledat zakázku nebo klienta')+'</div>'
@@ -1802,8 +1801,8 @@ function vReports(selYr){
     _TTMAP[tk]='<div style="display:flex;align-items:center;gap:7px;font-weight:700;margin-bottom:6px"><span class="dot" style="background:'+e(x.color)+'"></span>'+e(x.name)+'</div><div style="color:#8a8780;font-size:11px">Odpracováno</div><div style="color:'+e(x.color)+';font-weight:700">'+fmtDur(x.dur)+'</div>';
     return '<div style="margin-bottom:10px" onmouseenter="showTTK(event,\''+tk+'\')" onmousemove="posTT(event)" onmouseleave="hideTT()"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><div style="display:flex;align-items:center;gap:7px"><span class="dot" style="background:'+e(x.color)+'"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px">'+e(x.name)+'</span></div><span class="mono" style="color:'+e(x.color)+';font-weight:700;flex-shrink:0">'+fmtDur(x.dur)+'</span></div><div class="pb" style="height:5px"><div class="pf" style="width:'+(x.dur/maxT)*100+'%;background:'+e(x.color)+'"></div></div></div>';
   }).join('');
-  var activeOrds=DB.orders.filter(function(o){return o.status==='active';});
-  var backlogTotal=activeOrds.reduce(function(s,o){return s+(o.price||0);},0);
+  var activeOrds=backlogOrders();
+  var backlogTotal=backlogSum();
   var backlogSorted=activeOrds.slice().sort(function(a,b){return (b.price||0)-(a.price||0);});
   var backlogH=backlogSorted.map(function(o){var cl=gc(o.clientId);return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:13px"><span class="dot" style="background:'+e(o.color||'#f59e0b')+'"></span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+e(o.name)+'</span><span style="color:#6b6862;flex-shrink:0;margin-right:8px">'+e(cl?cl.company||cl.name:'')+'</span><span class="mono" style="color:var(--ac);font-weight:700;flex-shrink:0">'+fmtM(o.price)+'</span></div>';}).join('');
   var yrTabs='<div class="tabs" role="tablist" aria-label="Období">'
