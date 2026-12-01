@@ -81,7 +81,7 @@ Formát `YYYY-NNN` (např. `2026-009`), funkce `nin()`
 - Klienti = tabulka (`clientStats(id)`: zakázky, hodnota, zaplaceno, čeká, čas), detail klienta = KPI + zakázky + faktury + kontakt. Archiv = tabulka s Obnovit. Statistiky = 2 KPI panely, graf tržeb, karty podle klienta/kategorie.
 - Přehled: sekce „Urgentní“ (dlaždice `.ut.er` červeně = po splatnosti/po termínu/dnes, `.ut.wa` jantarově = náklady ≤5 dní, termíny ≤7 dní) nad KPI; KPI „Backlog“ = `backlogSum()` (součet ceny aktivních zakázek s termínem — průběžné se nepočítají; 2026-12-01). `backlogOrders()/backlogSum()` používá i hlavička Zakázek („v hodnotě …“, bez poznámky o průběžných — přání uživatele) a karta Backlog ve Statistikách.
 - Zakázky: sloupce Zakázka · Stav · Termín (`termCell`) · Cena · Náklady (`expCell`: částka + zaplaceno/nezaplaceno) · Čas · Zisk; bez „Vyfakturováno“. Breakpointy: ≤1240 bez Času, ≤1100 bez Zisku, ≤1000 bez Nákladů, mobil jen název+stav pod ním+cena.
-- Tlačítko „← Zpět“: `NAV_BACK` zásobník (`pushBack` ve `vOrderDetail`/`vClientDetail`, `goBack()`), menu (`nav`) ho maže.
+- Tlačítko „← Zpět“: `NAV_BACK` zásobník (`pushBack` ve `vOrderDetail`/`vClientDetail`/`vGroupDetail`, `pushNav` v `nav`/`sv`, `goBack()`).
 - Detail zakázky: popis v hlavičce, viditelné „Odevzdat“, Náklady jako samostatná karta (záložky jen Čas/Faktury).
 - Okna: `openModal` přidává křížek `.mx`, nadpisy `.mh`; formulář faktury má `.mbox.wide`.
 - Tisk faktury (`printInv`) podle varianty 1 z plátna; čísla stejným písmem jako text (`font-variant-numeric:tabular-nums`). Data faktur se nemění.
@@ -94,6 +94,10 @@ Formát `YYYY-NNN` (např. `2026-009`), funkce `nin()`
 - „Zákazník“ pro seskupování: `custKey(cid)` → `'g5'` skupina / `'c3'` klient / `'c0'` bez klienta; `custName/custColor/custOpen/custIds`, řazení `custRankCmp`. Používá tabulka Zakázek a Statistiky (tržby a čas podle klienta).
 - Klienti: řádek skupiny (`tr.cgrp`, součty) + subjekty pod ním (`tr.cmem`). `openGM(id)/saveG/delG` — správa skupiny se zaškrtnutím subjektů; smazání skupiny jen vyprázdní `groupId` členům. Formulář klienta má select `#fgr` (jen když existují skupiny), `openCM(0,gid)` předvyplní skupinu.
 - `vGroupDetail(gid)` (`curView='groupDetail'`, v `rerender`, `pushBack/goBack`).
+- Barva: skupina i všichni její členové mají jednu barvu = barva prvního zaškrtnutého subjektu (`GRP_ORDER`, `grpCheck/grpColor/grpColHint`; u existující skupiny je první člen s barvou skupiny). Ve formuláři skupiny není výběr barvy. `saveC` dá klientovi zařazenému do skupiny barvu skupiny. Barvy zakázek se nemění.
+
+## Tlačítko „← Zpět“ na hlavních stránkách (2026-12-01)
+- `html()` přidá `backBtn('dashboard')` na všechny stránky z `MAIN_VIEWS` (vše kromě Přehledu). `nav()/sv()` volají `pushNav(v)` — historie se už při přepnutí v menu nemaže; prázdná historie = Přehled.
 - Faktura: `#icli` / `renderInvCli` — select odběratele `#fcli` jen když první zakázka patří do skupiny s ≥2 subjekty; u úpravy je výchozí původní `clientId` (`INV_CLI_ORIG`), takže se stará faktura sama nezmění. `setInvCli` přepíše Příjemce jen když v něm je jméno předchozího odběratele.
 
 ## Hotové úpravy (shrnutí sessions)

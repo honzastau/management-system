@@ -636,8 +636,10 @@ var NAV_BACK=[],_goingBack=false;
 function pushBack(view,id){if(_goingBack)return;if(curView===view&&_curDetail===id)return;NAV_BACK.push(curView==='orderDetail'||curView==='clientDetail'||curView==='groupDetail'?{v:curView,id:_curDetail}:{v:curView});if(NAV_BACK.length>30)NAV_BACK.shift();}
 function goBack(fallback){var p=NAV_BACK.pop();_goingBack=true;try{if(!p)sv(fallback||'dashboard');else if(p.v==='orderDetail'&&go(p.id))vOrderDetail(p.id);else if(p.v==='clientDetail'&&gc(p.id))vClientDetail(p.id);else if(p.v==='groupDetail'&&gg(p.id))vGroupDetail(p.id);else sv(p.v==='orderDetail'?'orders':p.v==='clientDetail'||p.v==='groupDetail'?'clients':p.v);}finally{_goingBack=false;}}
 function backBtn(fb){return '<button class="btn bg btn-sm" onclick="goBack(\''+fb+'\')">← Zpět</button>';}
-function nav(el){NAV_BACK=[];var v=el.dataset.v;document.querySelectorAll('.ni,.tb').forEach(function(n){n.classList.toggle('act',n.dataset.v===v);});curView=v;SEARCH='';TIME_SEL=null;render();closeSidebar();}
-function sv(v){document.querySelectorAll('.ni,.tb').forEach(function(n){n.classList.toggle('act',n.dataset.v===v);});curView=v;SEARCH='';TIME_SEL=null;render();}
+// Přechod na jinou stránku si zapamatuje, odkud se šlo (pro „← Zpět“)
+function pushNav(v){if(_goingBack||curView===v)return;NAV_BACK.push(curView==='orderDetail'||curView==='clientDetail'||curView==='groupDetail'?{v:curView,id:_curDetail}:{v:curView});if(NAV_BACK.length>30)NAV_BACK.shift();}
+function nav(el){var v=el.dataset.v;pushNav(v);document.querySelectorAll('.ni,.tb').forEach(function(n){n.classList.toggle('act',n.dataset.v===v);});curView=v;SEARCH='';TIME_SEL=null;render();closeSidebar();}
+function sv(v){pushNav(v);document.querySelectorAll('.ni,.tb').forEach(function(n){n.classList.toggle('act',n.dataset.v===v);});curView=v;SEARCH='';TIME_SEL=null;render();}
 function render(){
   var map={dashboard:vDash,clients:vClients,orders:vOrders,archive:vArchive,time:vTime,invoices:vInvoices,reports:vReports,settings:vSettings};
   if(map[curView])map[curView]();
@@ -647,7 +649,9 @@ function render(){
   var revCash=cashOrders(yrS).reduce(function(s,o){return s+(o.price||0);},0);
   $('nav-rev').textContent=fmtM(revInv+revCash);
 }
-function html(h){$('content').innerHTML=h;}
+// Hlavní stránky (kromě Přehledu) mají nahoře „← Zpět“ — vrací na předchozí stránku, jinak na Přehled
+var MAIN_VIEWS={clients:1,orders:1,archive:1,time:1,invoices:1,reports:1,settings:1};
+function html(h){if(MAIN_VIEWS[curView])h='<div class="crumb">'+backBtn('dashboard')+'</div>'+h;$('content').innerHTML=h;}
 function badges(){
   $('bc').textContent=DB.clients.length;
   $('bo').textContent=DB.orders.filter(function(o){return o.status==='active';}).length;
@@ -2137,7 +2141,7 @@ function openCM(id,presetGid){
   var grSel=DB.groups.length?'<div class="fr"><label class="lbl" for="fgr">Skupina</label><select class="inp" id="fgr"><option value="">— bez skupiny —</option>'+DB.groups.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name),'cs');}).map(function(g){return '<option value="'+g.id+'"'+(g.id===curG?' selected':'')+'>'+e(g.name)+'</option>';}).join('')+'</select></div>':'';
   openModal('<div class="mh">'+(c?'Upravit klienta':'Nový klient')+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px"><div class="fr" style="margin:0"><label class="lbl" for="fn">Jméno *</label><input class="inp" id="fn" value="'+e((c&&c.name||''))+'"></div><div class="fr" style="margin:0"><label class="lbl" for="fco">Firma</label><input class="inp" id="fco" value="'+e((c&&c.company||''))+'"></div></div>'+grSel+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px"><div class="fr" style="margin:0"><label class="lbl" for="fem">Email</label><input class="inp" type="email" id="fem" value="'+e((c&&c.email||''))+'"></div><div class="fr" style="margin:0"><label class="lbl" for="fph">Telefon</label><input class="inp" type="text" id="fph" value="'+e((c&&c.phone||''))+'"></div></div><div class="fr"><label class="lbl" for="fad">Adresa</label><input class="inp" id="fad" value="'+e((c&&c.address||''))+'"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px"><div class="fr" style="margin:0"><label class="lbl" for="fci">Město</label><input class="inp" id="fci" value="'+e((c&&c.city||''))+'"></div><div class="fr" style="margin:0"><label class="lbl" for="fzi">PSČ</label><input class="inp" id="fzi" value="'+e((c&&c.zip||''))+'"></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px"><div class="fr" style="margin:0"><label class="lbl" for="fico">IČO</label><input class="inp" id="fico" value="'+e((c&&c.ico||''))+'"></div><div class="fr" style="margin:0"><label class="lbl" for="fdic">DIČ</label><input class="inp" id="fdic" value="'+e((c&&c.dic||''))+'"></div></div><div class="fr"><label class="lbl" for="fno">Poznámky</label><textarea class="inp" id="fno" rows="2" style="resize:vertical">'+e((c&&c.notes||''))+'</textarea></div><div class="fr"><label class="lbl">Barva</label>'+cpick(FC,'FC')+'</div><div class="mfooter"><button class="btn bg" onclick="closeModal()">Zrušit</button><button class="btn bp" onclick="saveC('+((c&&c.id||0))+')">Uložit</button></div>');
 }
-async function saveC(id){var name=$('fn').value.trim();if(!name)return toast('Zadej jméno','error');var data={name:name,company:$('fco').value,email:$('fem').value,phone:$('fph').value,address:$('fad').value,city:$('fci').value,zip:$('fzi').value,ico:$('fico').value,dic:$('fdic').value,notes:$('fno').value,color:FC};if($('fgr'))data.groupId=Number($('fgr').value)||'';closeModal();if(id)await mut('update','clients',{id:id,data:Object.assign({},gc(id),data)});else await mut('create','clients',{data:data});toast(id?'Klient aktualizován':'Klient vytvořen','success');rerender();}
+async function saveC(id){var name=$('fn').value.trim();if(!name)return toast('Zadej jméno','error');var data={name:name,company:$('fco').value,email:$('fem').value,phone:$('fph').value,address:$('fad').value,city:$('fci').value,zip:$('fzi').value,ico:$('fico').value,dic:$('fdic').value,notes:$('fno').value,color:FC};if($('fgr'))data.groupId=Number($('fgr').value)||'';var dg=data.groupId?gg(data.groupId):null;if(dg&&dg.color)data.color=dg.color;closeModal();if(id)await mut('update','clients',{id:id,data:Object.assign({},gc(id),data)});else await mut('create','clients',{data:data});toast(id?'Klient aktualizován':'Klient vytvořen','success');rerender();}
 
 // Skupina: název, barva, poznámka + zaškrtnutí subjektů (klientů), které do ní patří
 function openGM(id){
@@ -2149,20 +2153,32 @@ function openGM(id){
     +'<div class="fr"><label class="lbl" for="fgn">Název skupiny *</label><input class="inp" id="fgn" placeholder="např. Novák" value="'+e(g&&g.name||'')+'"></div>'
     +'<div class="fr"><label class="lbl">Subjekty ve skupině</label><div style="border:1px solid var(--bd);border-radius:10px;max-height:220px;overflow-y:auto;padding:4px">'+(checks||'<div class="empty" style="padding:14px">Zatím žádní klienti</div>')+'</div></div>'
     +'<div class="fr"><label class="lbl" for="fgno">Poznámka</label><textarea class="inp" id="fgno" rows="2" style="resize:vertical">'+e(g&&g.notes||'')+'</textarea></div>'
-    +'<div class="fr"><label class="lbl">Barva</label>'+cpick(FC,'FC')+'</div>'
+    +'<div id="grp-col" style="font-size:12px;color:var(--tx3);margin:-4px 0 13px"></div>'
     +'<div class="mfooter"><button class="btn bg" onclick="closeModal()">Zrušit</button><button class="btn bp" onclick="saveG('+(g?g.id:0)+')">Uložit</button></div>');
+  // Pořadí zaškrtnutí: stávající členové první, pak nově zaškrtnutí v pořadí klikání
+  GRP_ORDER=[];document.querySelectorAll('.grp-cb:checked').forEach(function(cb){GRP_ORDER.push(Number(cb.value));});
+  if(g)GRP_ORDER.sort(function(a,b){return (gc(b).color===g.color)-(gc(a).color===g.color);}); // barva skupiny zůstane, dokud ten subjekt neodškrtneš
+  document.querySelectorAll('.grp-cb').forEach(function(cb){cb.addEventListener('change',function(){grpCheck(cb);});});
+  grpColHint();
 }
+// Barva skupiny = barva prvního zaškrtnutého subjektu; po uložení ji dostanou všichni členové i skupina
+var GRP_ORDER=[];
+function grpCheck(cb){var id=Number(cb.value);GRP_ORDER=GRP_ORDER.filter(function(x){return x!==id;});if(cb.checked)GRP_ORDER.push(id);grpColHint();}
+function grpColor(){var c=GRP_ORDER.length?gc(GRP_ORDER[0]):null;return c&&c.color||'';}
+function grpColHint(){var el=$('grp-col');if(!el)return;var c=GRP_ORDER.length?gc(GRP_ORDER[0]):null;
+  el.innerHTML=c?'Barva skupiny <span class="dot" style="vertical-align:-1px;background:'+e(c.color||'#8a8780')+'"></span> podle <b style="color:var(--tx2)">'+e(c.company||c.name)+'</b> — dostanou ji všechny zaškrtnuté subjekty':'Barvu převezme skupina od prvního zaškrtnutého subjektu';}
 async function saveG(id){
   var name=$('fgn').value.trim();if(!name)return toast('Zadej název skupiny','error');
   var sel={};document.querySelectorAll('.grp-cb:checked').forEach(function(cb){sel[Number(cb.value)]=1;});
-  var data={name:name,color:FC,notes:$('fgno').value};
+  var col=grpColor()||(id&&gg(id)&&gg(id).color)||autoAssignColor();
+  var data={name:name,color:col,notes:$('fgno').value};
   closeModal();
   var gid=id;
   if(id)await mut('update','groups',{id:id,data:Object.assign({},gg(id),data)});
   else{var d=await mut('create','groups',{data:data});if(!d||!d.id)return;gid=Number(d.id);}
-  // Přiřazení subjektů: zapíší se jen klienti, u kterých se členství opravdu mění
-  var ch=DB.clients.filter(function(c){var inG=Number(c.groupId)===gid;return sel[c.id]?!inG:inG;});
-  for(var i=0;i<ch.length;i++){var c=ch[i];await mut('update','clients',{id:c.id,data:Object.assign({},c,{groupId:sel[c.id]?gid:''})});}
+  // Zapíší se jen klienti, u kterých se mění členství nebo barva (členové dostanou barvu skupiny)
+  var ch=DB.clients.filter(function(c){var inG=Number(c.groupId)===gid;return sel[c.id]?(!inG||c.color!==col):inG;});
+  for(var i=0;i<ch.length;i++){var c=ch[i];await mut('update','clients',{id:c.id,data:Object.assign({},c,sel[c.id]?{groupId:gid,color:col}:{groupId:''})});}
   toast(id?'Skupina upravena':'Skupina vytvořena','success');
   if(curView==='groupDetail')vGroupDetail(gid);else render();
 }
