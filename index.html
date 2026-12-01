@@ -1137,9 +1137,8 @@ function vOrders(){
       +'<span style="color:var(--tx3);font-weight:400">· '+os.length+'</span><span class="mono" style="margin-left:auto;color:var(--tx3);font-weight:400">'+fmtM(sub)+'</span></div></td></tr>'+os.map(rowOf).join('');
   }).join('');
   var tabs='<div class="tabs" role="tablist" aria-label="Filtr zakázek">'+tabsDef.map(function(t){var n=DB.orders.filter(t.f).length;return '<button role="tab" aria-selected="'+(t.k===ORD_TAB)+'" class="'+(t.k===ORD_TAB?'on':'')+'" onclick="setOrdTab(\''+t.k+'\')">'+t.l+' <span class="n">'+n+'</span></button>';}).join('')+'</div>';
-  var actRec=act.length-backlogOrders().length;
   var actVal=backlogSum();
-  html('<div class="ph"><div><h1>Zakázky</h1><div class="sub">'+act.length+' rozpracovan'+(act.length===1?'á':act.length<5&&act.length>0?'é':'ých')+' · v hodnotě <span class="mono">'+fmtM(actVal)+'</span>'+(actRec?' <span style="color:var(--tx3)">(bez '+actRec+' průběžn'+(actRec===1?'é':'ých')+')</span>':'')+'</div></div>'
+  html('<div class="ph"><div><h1>Zakázky</h1><div class="sub">'+act.length+' rozpracovan'+(act.length===1?'á':act.length<5&&act.length>0?'é':'ých')+' · v hodnotě <span class="mono">'+fmtM(actVal)+'</span></div></div>'
     +'<div class="acts"><button class="btn bp" onclick="openOM()">+ Nová zakázka</button></div></div>'
     +'<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px">'+tabs+searchBox('Hledat zakázku nebo klienta')+'</div>'
     +'<section class="card flush">'
