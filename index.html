@@ -2420,7 +2420,6 @@ function updIIDesc(i,v){
   var suggs=getItemSuggestions();
   var match=suggs.find(function(s){return s.desc===v;});
   if(match&&!INV_ITEMS[i].price){INV_ITEMS[i].price=match.price;var el=$('ii-price-'+i);if(el)el.value=match.price;}
-  if(match&&match.unit&&match.unit!==INV_ITEMS[i].unit){INV_ITEMS[i].unit=match.unit;var ue=$('ii-unit-'+i);if(ue)ue.innerHTML=unitOpts(match.unit);}
   calcItot();
 }
 function calcItot(){var tot=INV_ITEMS.reduce(function(s,it){return s+(Number(it.qty)||0)*(Number(it.price)||0);},0);var el=$('itot');if(el)el.textContent='Celkem: '+fmtM(tot);}
