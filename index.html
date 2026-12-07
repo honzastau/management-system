@@ -806,7 +806,7 @@ function printInv(id){
   var _nw=String(p.companyName||'').trim().split(/[\s,]+/).filter(function(w){return w&&w.indexOf('.')<0;});
   var initials=(_nw.length>1?[_nw[0],_nw[_nw.length-1]]:_nw).map(function(w){return w.charAt(0).toUpperCase();}).join('');
   w.document.write('<div class="hdr"><div><div class="lbl">Faktura</div><div class="inv-num">'+e(inv.number)+'</div></div>'
-    +'<div class="me">'+(initials?'<div class="mk">'+e(initials)+'</div>':'')+'<div class="me-n">'+e(p.companyName||'')+'</div>'+(p.email?'<div class="p-row">'+e(p.email)+'</div>':'')+'</div></div>');
+    +'<div class="me">'+(initials?'<div class="mk">'+e(initials)+'</div>':'')+'</div></div>');
 
   // DODAVATEL | ODBĚRATEL
   var clAddr=cl?(e(cl.address||'')+(cl.city?' '+e(cl.city):'')+(cl.zip?', '+e(cl.zip):'')):'';
